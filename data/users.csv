@@ -1,0 +1,9 @@
+id,name,username,role,region,status,organization_id
+1,Saad Riaz,saad,Admin,,Active,1
+2,Ayesha Malik,ayesha,Manager,Riverbend,Active,1
+3,Ali Raza,ali,Coordinator,North Valley,Active,1
+4,Sara Khan,sara,Coordinator,Riverbend,Active,1
+5,Bilal Ahmed,bilal,Viewer,Central Plains,Active,1
+6,Nadia Iqbal,nadia,Viewer,Highland,Inactive,1
+7,Umair Hayat,umair,Admin,,Active,2
+8,Syed Asif Ali,syed,Manager,East Camp,Active,2
