@@ -23,7 +23,11 @@ class Resource:
 
     FIELDS: ClassVar[tuple[str, ...]] = (
         "id", "name", "category", "quantity", "unit", "region", "reorder_level",
+<<<<<<< HEAD
         "status", "organization_id",
+=======
+        "status",
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
     )
 
     id: int | None = None
@@ -34,7 +38,10 @@ class Resource:
     region: str = ""
     reorder_level: int = 0
     status: str = "In Stock"
+<<<<<<< HEAD
     organization_id: int = 1
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
 
     def __post_init__(self):
         self.validate()
@@ -50,16 +57,22 @@ class Resource:
         self.quantity = as_int(self.quantity, "quantity")
         self.reorder_level = as_int(self.reorder_level, "reorder_level", default=0)
         self.region = as_text(self.region, "region")
+<<<<<<< HEAD
         self.organization_id = as_int(
             self.organization_id, "organization_id", default=1
         )
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
 
         if self.quantity < 0:
             raise ValueError("quantity cannot be negative.")
         if self.reorder_level < 0:
             raise ValueError("reorder_level cannot be negative.")
+<<<<<<< HEAD
         if self.organization_id <= 0:
             raise ValueError("organization_id must be a positive number.")
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
 
         self.status = self.status_for(self.quantity, self.reorder_level)
         return self
@@ -118,15 +131,21 @@ class Resource:
             "region": self.region,
             "reorder_level": self.reorder_level,
             "status": self.status,
+<<<<<<< HEAD
             "organization_id": self.organization_id,
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
         }
 
     @classmethod
     def from_row(cls, row: dict) -> "Resource":
         raw_id = row.get("id")
         record_id = None if raw_id in (None, "") else as_int(raw_id, "id")
+<<<<<<< HEAD
         raw_org = row.get("organization_id")
         organization_id = 1 if raw_org in (None, "") else as_int(raw_org, "organization_id")
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
         return cls(
             id=record_id,
             name=row.get("name", ""),
@@ -136,5 +155,8 @@ class Resource:
             region=row.get("region", ""),
             reorder_level=row.get("reorder_level", 0),
             status=row.get("status", ""),
+<<<<<<< HEAD
             organization_id=organization_id,
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
         )

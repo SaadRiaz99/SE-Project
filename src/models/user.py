@@ -21,7 +21,10 @@ class User:
 
     FIELDS: ClassVar[tuple[str, ...]] = (
         "id", "name", "username", "role", "region", "status",
+<<<<<<< HEAD
         "organization_id",
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
     )
 
     id: int | None = None
@@ -30,7 +33,10 @@ class User:
     role: str = "Viewer"
     region: str = ""
     status: str = "Active"
+<<<<<<< HEAD
     organization_id: int = 1
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
 
     def __post_init__(self):
         self.validate()
@@ -42,11 +48,14 @@ class User:
         self.role = one_of(self.role, "role", ROLES, default="Viewer")
         self.region = as_text(self.region, "region")
         self.status = one_of(self.status, "status", STATUSES, default="Active")
+<<<<<<< HEAD
         self.organization_id = as_int(
             self.organization_id, "organization_id", default=1
         )
         if self.organization_id <= 0:
             raise ValueError("organization_id must be a positive number.")
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
         return self
 
     # ------------------------------------------------------------------
@@ -60,15 +69,21 @@ class User:
             "role": self.role,
             "region": self.region,
             "status": self.status,
+<<<<<<< HEAD
             "organization_id": self.organization_id,
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
         }
 
     @classmethod
     def from_row(cls, row: dict) -> "User":
         raw_id = row.get("id")
         record_id = None if raw_id in (None, "") else as_int(raw_id, "id")
+<<<<<<< HEAD
         raw_org = row.get("organization_id")
         organization_id = 1 if raw_org in (None, "") else as_int(raw_org, "organization_id")
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
         return cls(
             id=record_id,
             name=row.get("name", ""),
@@ -76,5 +91,8 @@ class User:
             role=row.get("role", ""),
             region=row.get("region", ""),
             status=row.get("status", ""),
+<<<<<<< HEAD
             organization_id=organization_id,
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
         )

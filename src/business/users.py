@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from ..models import User
 from .errors import ValidationError
+<<<<<<< HEAD
 from .permissions import Actor, ensure_tenant, in_tenant, require
+=======
+from .permissions import Actor, require
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
 
 
 class UserService:
@@ -13,9 +17,13 @@ class UserService:
     Rules enforced here:
     * only admins may create, edit or delete accounts - everyone else can
       read the list (see :mod:`business.permissions`);
+<<<<<<< HEAD
     * accounts are limited to the actor's organization;
     * usernames are unique across the platform (case-insensitive), because a
       username identifies the account at sign-in;
+=======
+    * usernames are unique (case-insensitive);
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
     * role and status must be valid choices.
     """
 
@@ -30,6 +38,7 @@ class UserService:
     # ------------------------------------------------------------------
     def list(self) -> list[dict]:
         require(self.actor, self.entity, "read")
+<<<<<<< HEAD
         return [
             user.to_row()
             for user in self._records()
@@ -41,6 +50,13 @@ class UserService:
         user = self._find(user_id)
         ensure_tenant(self.actor, user.organization_id)
         return user.to_row()
+=======
+        return [user.to_row() for user in self._records()]
+
+    def get(self, user_id) -> dict:
+        require(self.actor, self.entity, "read")
+        return self._find(user_id).to_row()
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
 
     # ------------------------------------------------------------------
     # Writing
@@ -48,7 +64,10 @@ class UserService:
     def create(self, data: dict) -> dict:
         require(self.actor, self.entity, "create")
         user = User.from_row(data)
+<<<<<<< HEAD
         user.organization_id = self.actor.organization_id
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
         self._ensure_username_free(user.username)
         user.id = self.store.next_id()
         self.store.insert(user.to_row())
@@ -57,6 +76,7 @@ class UserService:
     def update(self, user_id, data: dict) -> dict:
         require(self.actor, self.entity, "update")
         existing = self._find(user_id)
+<<<<<<< HEAD
         ensure_tenant(self.actor, existing.organization_id)
 
         merged = {
@@ -66,6 +86,12 @@ class UserService:
         user = User.from_row(merged)
         user.id = existing.id
         user.organization_id = existing.organization_id
+=======
+
+        merged = {**existing.to_row(), **{k: v for k, v in data.items() if k != "id"}}
+        user = User.from_row(merged)
+        user.id = existing.id
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
         if user.username.casefold() != existing.username.casefold():
             self._ensure_username_free(user.username)
 
@@ -79,7 +105,10 @@ class UserService:
     def delete(self, user_id) -> None:
         require(self.actor, self.entity, "delete")
         existing = self._find(user_id)
+<<<<<<< HEAD
         ensure_tenant(self.actor, existing.organization_id)
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
         self.store.save(
             [row for row in self.store.all() if str(row.get("id")) != str(existing.id)]
         )

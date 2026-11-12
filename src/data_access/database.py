@@ -9,7 +9,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+<<<<<<< HEAD
 from ..models import Allocation, Organization, Region, Resource, User
+=======
+from ..models import Allocation, Region, Resource, User
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
 from .csv_store import CsvStore
 
 #: Project root, i.e. the folder that holds ``src`` and ``data``.
@@ -18,19 +22,26 @@ DEFAULT_DATA_DIR = PROJECT_ROOT / "data"
 
 
 class Database:
+<<<<<<< HEAD
     """The five tables the application persists.
 
     ``organizations`` is the tenant register; the other four tables carry an
     ``organization_id`` column so each company's data stays isolated.
     """
+=======
+    """The four tables the application persists."""
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
 
     def __init__(self, data_dir=None):
         folder = Path(data_dir) if data_dir else DEFAULT_DATA_DIR
         folder.mkdir(parents=True, exist_ok=True)
 
+<<<<<<< HEAD
         self.organizations = CsvStore(
             folder / "organizations.csv", Organization.FIELDS
         )
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
         self.resources = CsvStore(folder / "resources.csv", Resource.FIELDS)
         self.regions = CsvStore(folder / "regions.csv", Region.FIELDS)
         self.allocations = CsvStore(folder / "allocations.csv", Allocation.FIELDS)

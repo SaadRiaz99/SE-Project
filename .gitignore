@@ -8,6 +8,7 @@ wheels/
 
 # Virtual environments
 .venv
+<<<<<<< HEAD
 
 # Word temporary/lock files
 ~$*.docx
@@ -18,3 +19,5 @@ SRS*.docx
 Presentation_Prompt.md
 Initial_Project_Proposal.md
 *_Prompt.md
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac

@@ -9,6 +9,7 @@ from __future__ import annotations
 from ..models import Allocation
 from .errors import ValidationError
 from .inventory import InventoryService
+<<<<<<< HEAD
 from .permissions import (
     Actor,
     ensure_in_scope,
@@ -17,6 +18,9 @@ from .permissions import (
     in_tenant,
     require,
 )
+=======
+from .permissions import Actor, ensure_in_scope, in_scope, require
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
 from .regions import RegionService
 
 
@@ -25,9 +29,14 @@ class AllocationService:
 
     Rules enforced here:
     * only the allowed roles may act (see :mod:`business.permissions`);
+<<<<<<< HEAD
     * every request is limited to the actor's organization;
     * coordinators only work with allocations for their own region;
     * the resource and region must already exist in the same organization;
+=======
+    * coordinators only work with allocations for their own region;
+    * the resource and region must already exist;
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
     * active allocations hold stock - creating one deducts it, cancelling or
       deleting one gives it back, and editing the quantity moves the
       difference.
@@ -55,14 +64,21 @@ class AllocationService:
         return [
             allocation.to_row()
             for allocation in self._records()
+<<<<<<< HEAD
             if in_tenant(self.actor, allocation.organization_id)
             and in_scope(self.actor, allocation.region)
+=======
+            if in_scope(self.actor, allocation.region)
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
         ]
 
     def get(self, allocation_id) -> dict:
         require(self.actor, self.entity, "read")
         allocation = self._find(allocation_id)
+<<<<<<< HEAD
         ensure_tenant(self.actor, allocation.organization_id)
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
         ensure_in_scope(self.actor, allocation.region)
         return allocation.to_row()
 
@@ -72,11 +88,16 @@ class AllocationService:
     def create(self, data: dict) -> dict:
         require(self.actor, self.entity, "create")
         allocation = Allocation.from_row(data)
+<<<<<<< HEAD
         allocation.organization_id = self.actor.organization_id
         self._check_references(allocation)
         ensure_in_scope(
             self.actor, allocation.region, allocation.organization_id
         )
+=======
+        self._check_references(allocation)
+        ensure_in_scope(self.actor, allocation.region)
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
 
         if allocation.is_active:
             self.inventory.reserve(allocation.resource, allocation.quantity)
@@ -88,6 +109,7 @@ class AllocationService:
     def update(self, allocation_id, data: dict) -> dict:
         require(self.actor, self.entity, "update")
         existing = self._find(allocation_id)
+<<<<<<< HEAD
         ensure_tenant(self.actor, existing.organization_id)
         ensure_in_scope(self.actor, existing.region)
 
@@ -100,6 +122,15 @@ class AllocationService:
         updated.organization_id = existing.organization_id
         self._check_references(updated)
         ensure_in_scope(self.actor, updated.region, updated.organization_id)
+=======
+        ensure_in_scope(self.actor, existing.region)
+
+        merged = {**existing.to_row(), **{k: v for k, v in data.items() if k != "id"}}
+        updated = Allocation.from_row(merged)
+        updated.id = existing.id
+        self._check_references(updated)
+        ensure_in_scope(self.actor, updated.region)
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
 
         self._settle_stock(existing, updated)
         self._replace(updated)
@@ -108,7 +139,10 @@ class AllocationService:
     def delete(self, allocation_id) -> None:
         require(self.actor, self.entity, "delete")
         existing = self._find(allocation_id)
+<<<<<<< HEAD
         ensure_tenant(self.actor, existing.organization_id)
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
         ensure_in_scope(self.actor, existing.region)
 
         if existing.is_active:

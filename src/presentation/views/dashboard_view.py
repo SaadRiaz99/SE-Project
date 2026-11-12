@@ -62,7 +62,10 @@ class DashboardView(ttk.Frame):
             "allocations": StatCard(cards, "Allocations", accent="#7c3aed"),
             "users": StatCard(cards, "Users", accent="#059669"),
             "low_stock": StatCard(cards, "Low Stock Items", accent="#dc2626"),
+<<<<<<< HEAD
             "organizations": StatCard(cards, "Organizations", accent="#0f766e"),
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
         }
         for index, card in enumerate(self.cards.values()):
             card.grid(row=0, column=index, sticky="nsew", padx=(0 if index == 0 else 12, 0))

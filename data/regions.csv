@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 id,name,district,coordinator,population,risk_level,organization_id
 1,North Valley,North district,Ali Raza,125000,High,1
 2,Riverbend,East district,Sara Khan,84000,Critical,1
@@ -6,3 +7,11 @@ id,name,district,coordinator,population,risk_level,organization_id
 5,Central Plains,Central district,Hamza Siddiqui,141000,Low,1
 6,East Camp,East district,Umair Hayat,42000,High,2
 7,West Camp,West district,Syed Asif Ali,35000,Medium,2
+=======
+id,name,district,coordinator,population,risk_level
+1,North Valley,North district,Ali Raza,125000,High
+2,Riverbend,East district,Sara Khan,84000,Critical
+3,Highland,West district,Usman Tariq,53000,Medium
+4,Coastal Strip,South district,Fatima Noor,97000,High
+5,Central Plains,Central district,Hamza Siddiqui,141000,Low
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac

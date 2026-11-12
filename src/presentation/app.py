@@ -8,13 +8,20 @@ Run with::
 from __future__ import annotations
 
 import tkinter as tk
+<<<<<<< HEAD
 from tkinter import messagebox, ttk
+=======
+from tkinter import ttk
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
 
 from .backend import Backend, get_backend
 from .views.allocation_view import AllocationView
 from .views.dashboard_view import DashboardView
 from .views.inventory_view import InventoryView
+<<<<<<< HEAD
 from .views.organizations_view import OrganizationsView
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
 from .views.regions_view import RegionsView
 from .views.users_view import UsersView
 from .widgets import (
@@ -33,7 +40,10 @@ NAV_ITEMS = (
     ("regions", "Regions", RegionsView),
     ("allocation", "Allocation", AllocationView),
     ("users", "Users & Roles", UsersView),
+<<<<<<< HEAD
     ("organizations", "Organizations", OrganizationsView),
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
 )
 
 
@@ -52,12 +62,18 @@ class Application(tk.Tk):
         self._views: dict[str, ttk.Frame] = {}
         self._nav_buttons: dict[str, ttk.Button] = {}
         self._active = None
+<<<<<<< HEAD
         self._organizations: list[dict] = []
         self._org_var = tk.StringVar()
 
         self._configure_styles()
         self._build_layout()
         self._load_organizations()
+=======
+
+        self._configure_styles()
+        self._build_layout()
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
 
         self.show_view("dashboard")
 
@@ -154,6 +170,7 @@ class Application(tk.Tk):
             font=("Segoe UI", 9), anchor="w",
         ).pack(anchor="w")
 
+<<<<<<< HEAD
         tenant = tk.Frame(sidebar, bg=SIDEBAR_BG)
         tenant.grid(row=1, column=0, sticky="ew", padx=18, pady=(0, 14))
         tk.Label(
@@ -171,6 +188,9 @@ class Application(tk.Tk):
         self._org_combo.bind("<<ComboboxSelected>>", self._on_organization_change)
 
         for index, (key, label, _view) in enumerate(NAV_ITEMS, start=2):
+=======
+        for index, (key, label, _view) in enumerate(NAV_ITEMS, start=1):
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
             button = ttk.Button(
                 sidebar,
                 text=label,
@@ -182,7 +202,11 @@ class Application(tk.Tk):
 
         footer = tk.Label(
             sidebar,
+<<<<<<< HEAD
             text="v0.2.0",
+=======
+            text="v0.1.0",
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
             bg=SIDEBAR_BG,
             fg=SIDEBAR_TEXT,
             font=("Segoe UI", 8),
@@ -191,6 +215,7 @@ class Application(tk.Tk):
         footer.grid(row=100, column=0, sticky="ew", padx=18, pady=14)
 
     # ------------------------------------------------------------------
+<<<<<<< HEAD
     # Organization switcher
     # ------------------------------------------------------------------
     def _load_organizations(self):
@@ -243,6 +268,8 @@ class Application(tk.Tk):
                     continue
 
     # ------------------------------------------------------------------
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
     # Navigation
     # ------------------------------------------------------------------
     def show_view(self, key: str):

@@ -17,18 +17,27 @@ by the views (``id``, ``name``, ``category``, ...).
 
 from __future__ import annotations
 
+<<<<<<< HEAD
 from dataclasses import replace
 
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
 from ..business import (
     Actor,
     AllocationService,
     InventoryService,
+<<<<<<< HEAD
     OrganizationService,
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
     RegionService,
     UserService,
     build_summary,
 )
+<<<<<<< HEAD
 from ..business.errors import AuthorizationError, ValidationError
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
 from ..data_access import Database
 
 
@@ -36,6 +45,7 @@ class Backend:
     """Abstract gateway between the UI and the business/data layers."""
 
     # ------------------------------------------------------------------
+<<<<<<< HEAD
     # Organizations (tenants)
     # ------------------------------------------------------------------
     def list_organizations(self) -> list[dict]:
@@ -63,13 +73,19 @@ class Backend:
         raise _todo("Backend.switch_organization()")
 
     # ------------------------------------------------------------------
+=======
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
     # Dashboard
     # ------------------------------------------------------------------
     def get_summary(self) -> dict:
         """Return headline figures for the dashboard.
 
         Expected keys: ``resources``, ``regions``, ``allocations``, ``users``,
+<<<<<<< HEAD
         ``low_stock`` and ``organizations``.
+=======
+        ``low_stock``.
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
         """
         raise _todo("Backend.get_summary()")
 
@@ -147,6 +163,7 @@ class Backend:
 class CsvBackend(Backend):
     """The shipped backend: CSV tables in ``data/`` + business services.
 
+<<<<<<< HEAD
     ``actor`` decides which role and organization the UI acts as.  It
     defaults to an Admin of the first organization so the desktop app behaves
     like a full-featured local tool; pass a different
@@ -194,6 +211,18 @@ class CsvBackend(Backend):
         self.organizations = OrganizationService(
             self.database.organizations, self.actor
         )
+=======
+    ``actor`` decides which role the UI acts as.  It defaults to ``Admin``
+    so the desktop app behaves like a full-featured local tool; pass a
+    different :class:`~src.business.permissions.Actor` to act as someone
+    else (that is how the authorization tests run).
+    """
+
+    def __init__(self, data_dir=None, actor: Actor | None = None):
+        self.database = Database(data_dir)
+        self.actor = actor or Actor(role="Admin")
+
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
         self.inventory = InventoryService(self.database.resources, self.actor)
         self.regions = RegionService(self.database.regions, self.actor)
         self.allocations = AllocationService(
@@ -202,6 +231,7 @@ class CsvBackend(Backend):
         self.users = UserService(self.database.users, self.actor)
 
     # ------------------------------------------------------------------
+<<<<<<< HEAD
     # Organizations (tenants)
     # ------------------------------------------------------------------
     def list_organizations(self) -> list[dict]:
@@ -244,6 +274,12 @@ class CsvBackend(Backend):
             self.users,
             self.organizations,
         )
+=======
+    # Dashboard
+    # ------------------------------------------------------------------
+    def get_summary(self) -> dict:
+        return build_summary(self.inventory, self.regions, self.allocations, self.users)
+>>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
 
     # ------------------------------------------------------------------
     # Inventory (resources)
