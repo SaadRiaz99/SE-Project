@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · DRAIE</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='app.css') }}">
+  <link rel="icon" href="{{ url_for('static', path='favicon.svg') }}" type="image/svg+xml">
+</head>
+<body class="login-body">
+  <main class="login-shell">
+    <section class="login-brand">
+      <span class="brand-mark brand-mark-large">D</span>
+      <h1>DRAIE</h1>
+      <p>Disaster Resource Allocator &amp; Inventory Engine</p>
+      <ul>
+        <li>Coordinate relief inventory across regions</li>
+        <li>Dispatch allocations and track delivery</li>
+        <li>Isolate every organization's data</li>
+      </ul>
+    </section>
+
+    <section class="login-card">
+      <h2>Sign in</h2>
+      <p class="muted">Use your DRAIE account to continue.</p>
+
+      {% if error %}
+        <div class="flash flash-error" role="alert">{{ error }}</div>
+      {% endif %}
+
+      <form method="post" action="/login" class="stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="next" value="{{ next_url }}">
+
+        <label class="form-field">
+          <span>Username</span>
+          <input name="username" value="{{ username }}" autocomplete="username"
+                 required autofocus placeholder="e.g. saad">
+        </label>
+
+        <label class="form-field">
+          <span>Password</span>
+          <input name="password" type="password" autocomplete="current-password"
+                 required placeholder="Your password">
+        </label>
+
+        <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+      </form>
+
+      <div class="demo-note">
+        <strong>Demo accounts</strong>
+        <p>Sample users (<code>saad</code>, <code>ayesha</code>, <code>ali</code>,
+           <code>bilal</code>) use the password <code>draie123</code>.</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

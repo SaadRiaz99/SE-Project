@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <section class="panel">
+    <div class="panel-heading">
+      <div>
+        <h2>Recent activity</h2>
+        <p class="muted">Newest first. Credentials are never written to this log.</p>
+      </div>
+    </div>
+
+    {% if entries %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Timestamp (UTC)</th>
+              <th>User</th>
+              <th>Action</th>
+              <th>Entity</th>
+              <th>Record</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in entries %}
+              <tr>
+                <td class="mono">{{ row.timestamp }}</td>
+                <td>{{ row.username }}</td>
+                <td><span class="badge badge-{{ row.action|tone }}">{{ row.action }}</span></td>
+                <td>{{ row.entity }}</td>
+                <td>{{ row.entity_id or '—' }}</td>
+                <td>{{ row.details or '—' }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <strong>No activity logged yet.</strong>
+        <span>Sign-ins and record changes will appear here.</span>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

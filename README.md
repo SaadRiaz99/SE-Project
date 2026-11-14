@@ -1,51 +1,84 @@
 # DRAIE - Disaster Resource Allocator & Inventory Engine
 
-A desktop application for tracking disaster-relief resources, the regions you
-serve, and the allocations you dispatch to them.
+A multi-tenant web application for tracking disaster-relief resources, the
+regions you serve, the allocations you dispatch, and the people who manage
+them.
 
-<<<<<<< HEAD
-Version **0.2.0** adds a **multi-tenant organization system**: several relief
-companies can share one installation while each sees only its own resources,
-regions, allocations and users.
+Version **2.0.0** replaces the original tkinter desktop interface with a
+[FastAPI](https://fastapi.tiangolo.com/) web application. The domain model,
+business rules, role-based access control and CSV storage from the earlier
+releases are unchanged - only the presentation layer is new.
 
-=======
->>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
-The UI is built with tkinter (no extra dependencies), the data lives in
-plain CSV files, and the code is split into classic layers so each one stays
-small and easy to read.
+- Server-rendered screens with Jinja2 (no JavaScript build step).
+- A documented JSON API at `/api/v1` (OpenAPI/Swagger at `/api/docs`).
+- Signed-cookie sessions, PBKDF2 password hashing and CSRF protection.
+- An append-only audit log of sign-ins and record changes.
+- Plain CSV files still hold the whole database.
 
-<<<<<<< HEAD
 ## Documentation
 
 - [`SRS.md`](SRS.md) - Software Requirements Specification for the DRAIE web
-  application (project title page, functional requirements, non-functional
-  requirements, data model, API and acceptance criteria).
+  application (functional requirements, non-functional requirements, data
+  model, API and acceptance criteria).
 - [`SRS.docx`](SRS.docx) - Word-formatted version of the SRS, ready for
   submission or printing.
-- [`SRS_v1.1.docx`](SRS_v1.1.docx) - Word version adding the software
-  development process model, the democratic decentralized team structure and
-  the merged team/instructor details.
-- [`SRS_v1.2.docx`](SRS_v1.2.docx) - current Word version, documenting the
-  multi-tenant organization system (v0.2.0) and describing the selected process
-  model without a comparison table.
 - `build_srs_docx.py` - regenerates the Word file from `SRS.md` after edits
-  (optionally pass an output name, e.g. `python build_srs_docx.py SRS.docx`).
+  (`python build_srs_docx.py SRS.docx`).
 
-=======
->>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
 ## Getting started
 
+Requires Python 3.14 or newer.
+
 ```bash
-uv sync                 # or just use any Python 3.14 interpreter
-python main.py          # launch the desktop app
+pip install -e ".[dev]"     # or: uv sync --extra dev
+python main.py              # http://127.0.0.1:8000
 ```
 
-Other ways to start it:
+Other ways to start the server:
 
 ```bash
-python -m src.presentation.app
+uvicorn src.web.app:app --reload
 python dashboard.py
-softwarre               # console script installed by uv
+softwarre                   # console script installed with the package
+```
+
+Sign in with one of the sample accounts (all use the demo password
+`draie123`):
+
+| Username | Role        | Organization            |
+|----------|-------------|-------------------------|
+| `saad`   | Admin       | Global Relief Network   |
+| `ayesha` | Manager     | Global Relief Network   |
+| `ali`    | Coordinator | Global Relief Network   |
+| `sara`   | Coordinator | Global Relief Network   |
+| `bilal`  | Viewer      | Global Relief Network   |
+| `nadia`  | Manager     | Hope Foundation         |
+| `umair`  | Coordinator | Hope Foundation         |
+| `syed`   | Viewer      | Hope Foundation         |
+
+On a completely empty data directory the application creates a
+`Default Organization` and an `admin` account with the same demo password.
+
+### Configuration
+
+Every setting can be supplied through an environment variable:
+
+| Variable                | Default        | Meaning                                      |
+|-------------------------|----------------|----------------------------------------------|
+| `DRAIE_DATA_DIR`        | `./data`       | Folder holding the CSV tables                |
+| `DRAIE_SECRET_KEY`      | dev fallback   | Signs session cookies - **set in production** |
+| `DRAIE_SESSION_MAX_AGE` | `1800`         | Session lifetime in seconds                  |
+| `DRAIE_HTTPS_ONLY`      | `false`        | Mark cookies `Secure` (enable behind HTTPS)  |
+| `DRAIE_DEFAULT_PASSWORD`| `draie123`     | Password given to sample/blank-hash accounts |
+| `DRAIE_HOST`            | `127.0.0.1`    | Bind address                                 |
+| `DRAIE_PORT`            | `8000`         | Bind port                                    |
+
+Example:
+
+```bash
+export DRAIE_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+export DRAIE_HTTPS_ONLY=true
+uvicorn src.web.app:app --host 0.0.0.0 --port 8000
 ```
 
 ## Running the tests
@@ -56,6 +89,9 @@ The tests use `unittest` from the standard library:
 python -m unittest discover -v
 ```
 
+`tests/test_web.py` exercises the web layer with FastAPI's `TestClient`:
+sign-in, CSRF, role checks, tenant isolation, HTML CRUD and the JSON API.
+
 ## Project layout
 
 ```
@@ -64,62 +100,119 @@ src/
   models/                Domain objects + validation
   data_access/           CSV reading/writing
   business/              Business rules and permissions
-  presentation/          tkinter UI (app shell, views, widgets, backend)
+  web/
+    app.py               FastAPI application factory
+    config.py            Environment-driven settings
+    security.py          Password hashing, authentication and lockout
+    dependencies.py      Session, tenant and CSRF helpers
+    backend.py           Facade over the business services
+    entities.py          List/form metadata driving the generic screens
+    seed.py              First-run tenant and admin bootstrap
+    audit.py             Append-only audit log
+    routers/
+      pages.py           Server-rendered HTML routes
+      api.py             /api/v1 JSON API
+    templates/           Jinja2 templates
+    static/              CSS and icons
+  presentation/
+    backend.py           Compatibility shim re-exporting src.web.backend
 tests/                   unittest test suite
 main.py                  App entry point
 ```
 
-Data flows in one direction: **presentation → business → data access → CSV**.
+Data flows in one direction: **web -> backend -> business -> data access ->
+CSV**. The HTML pages and JSON API both call the same `CsvBackend`, so they
+can never disagree about permissions or validation.
 
-<<<<<<< HEAD
 - `src/models` - `Organization`, `Resource`, `Region`, `Allocation`, `User`.
-  Each model knows how to validate itself and how to map to/from a CSV row. A
-  resource's `status` (`In Stock` / `Low` / `Out of Stock`) is always derived
-  from its quantity and reorder level, never typed in by hand.
+  Each model validates itself and maps to/from a CSV row. A resource's
+  `status` (`In Stock` / `Low` / `Out of Stock`) is always derived from its
+  quantity and reorder level.
 - `src/data_access` - `CsvStore` reads and writes one CSV file, `Database`
-  bundles the five tables. Writes are atomic (temp file + rename).
+  bundles the tables. Writes are atomic (temp file + rename).
 - `src/business` - the services that enforce the rules: unique names, existing
   references, valid dates, permissions, tenant isolation and stock movements.
-- `src/presentation` - `app.py` is the window with the sidebar and
-  organization selector, `views/` are the six screens, `widgets.py` holds the
-  reusable table/dialog/base view, and `backend.py` is the single place where
-  the UI is wired to the services.
-=======
-- `src/models` - `Resource`, `Region`, `Allocation`, `User`. Each model knows
-  how to validate itself and how to map to/from a CSV row. A resource's
-  `status` (`In Stock` / `Low` / `Out of Stock`) is always derived from its
-  quantity and reorder level, never typed in by hand.
-- `src/data_access` - `CsvStore` reads and writes one CSV file, `Database`
-  bundles the four tables. Writes are atomic (temp file + rename).
-- `src/business` - the services that enforce the rules: unique names,
-  existing references, valid dates, permissions, and stock movements.
-- `src/presentation` - `app.py` is the window with the sidebar, `views/` are
-  the five screens, `widgets.py` holds the reusable table/dialog/base view,
-  and `backend.py` is the single place where the UI is wired to the services.
->>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
+- `src/web` - authentication, session handling, the HTML screens, the JSON API
+  and the audit log.
 
-## The backend
+## Web interface
 
-The UI only talks to the interface declared in `src/presentation/backend.py`.
-`get_backend()` returns a `CsvBackend`, which connects the CSV tables to the
-business services. To use a different storage engine, subclass `Backend`,
-implement the same methods, and return your class from `get_backend()`.
+| Screen            | Path                | Notes                                    |
+|-------------------|---------------------|------------------------------------------|
+| Sign in           | `/login`            | Session cookie + CSRF token              |
+| Dashboard         | `/dashboard`        | Counts, low-stock table, tenant switcher |
+| Inventory         | `/inventory`        | Create/edit/delete resources             |
+| Regions           | `/regions`          | Create/edit/delete regions               |
+| Allocations       | `/allocations`      | Dispatch stock to regions                |
+| Users & Roles     | `/users`            | Manage accounts and passwords            |
+| Organizations     | `/organizations`    | Tenant register (Admin only)             |
+| Audit log         | `/audit`            | Admin only, newest first                 |
+| CSV exports       | `/exports/<file>`   | Admin and Manager                        |
+| REST API docs     | `/api/docs`         | Swagger UI                               |
 
-<<<<<<< HEAD
-`CsvBackend(data_dir, actor, organization_id)` scopes every service to one
-organization. `switch_organization(id)` rebuilds the services for another
-tenant, so the same window can move between companies without restarting.
+All state-changing requests require the CSRF token from the signed session.
+Browser forms carry it in a hidden `csrf_token` field; API clients send it in
+the `X-CSRF-Token` header.
+
+## JSON API
+
+Every endpoint lives under `/api/v1` and reuses the signed session cookie.
+Log in through the API to obtain a CSRF token:
+
+```bash
+curl -c cookies.txt -X POST http://127.0.0.1:8000/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"saad","password":"draie123"}'
+
+curl -b cookies.txt http://127.0.0.1:8000/api/v1/inventory
+curl -b cookies.txt -X POST http://127.0.0.1:8000/api/v1/inventory \
+  -H "Content-Type: application/json" \
+  -H "X-CSRF-Token: <csrf_token from login>" \
+  -d '{"name":"Bottled Water","category":"Water","quantity":100,"unit":"packs","region":"North Valley","reorder_level":20}'
+```
+
+| Method              | Path                              | Purpose                         |
+|---------------------|-----------------------------------|---------------------------------|
+| `GET`               | `/api/v1/health`                  | Liveness probe (public)         |
+| `POST`              | `/api/v1/auth/login`              | Start a session                 |
+| `POST`              | `/api/v1/auth/logout`             | End the session                 |
+| `GET`               | `/api/v1/auth/me`                 | Current user, tenant and CSRF   |
+| `GET`               | `/api/v1/dashboard`               | Summary counts and low stock    |
+| `GET/POST`          | `/api/v1/{entity}`                | List or create records          |
+| `GET/PATCH/DELETE`  | `/api/v1/{entity}/{id}`           | Read, update or delete a record |
+| `POST`              | `/api/v1/organizations/{id}/activate` | Switch active tenant (Admin) |
+| `GET`               | `/api/v1/audit`                   | Audit log (Admin)               |
+| `GET`               | `/api/v1/exports/{file}`          | CSV export (Admin/Manager)      |
+
+`{entity}` is one of `inventory`, `regions`, `allocations`, `users`,
+`organizations`. Unknown fields in a request body are ignored. User records
+never include `password_hash`.
+
+## Security
+
+- Passwords are stored as salted **PBKDF2-HMAC-SHA256** hashes
+  (`pbkdf2_sha256$iterations$salt$digest`, 600,000 iterations). Plaintext is
+  never written to disk or logs.
+- Sessions are signed cookies (`SameSite=Lax`, `HttpOnly`, optional `Secure`)
+  with a 30-minute default lifetime.
+- Five failed sign-ins lock the account for 15 minutes. The counter lives in
+  `data/auth_state.json`, not in the cookie.
+- All mutations are CSRF-protected.
+- Tenant scope always comes from the server-side user and signed session; a
+  client cannot select another organization by changing a form field.
+- Sign-ins, sign-outs and record changes are appended to
+  `data/audit_log.csv` without credentials.
 
 ## Multi-tenant organizations
 
 - An **Organization** is a tenant with a unique name and code, a plan
   (`Basic`, `Standard`, `Enterprise`) and a status.
 - Every resource, region, allocation and user stores an `organization_id`.
-- All list and get operations return only the signed-in actor's organization;
+- All list and get operations return only the active organization's records;
   reads, updates and deletes of another tenant's record raise an authorization
   error.
-- The **Organizations** screen lets an Admin create and edit tenants. The
-  sidebar selector switches the active tenant, and every screen reloads.
+- The sidebar selector lets an Admin switch the active tenant; every screen
+  reloads with that tenant's data.
 - Only an `Admin` can switch organizations and manage the tenant register.
   Other roles always see just their own organization.
 - Resource and region names are unique **per organization**; usernames stay
@@ -138,6 +231,8 @@ tenant, so the same window can move between companies without restarting.
 | Manage regions           |  yes  | create/edit |   -    |   -    |
 | Manage allocations       |  yes  |   yes   | own region  |   -    |
 | Manage users             |  yes  |    -    |      -      |   -    |
+| View audit log           |  yes  |    -    |      -      |   -    |
+| Export CSV               |  yes  |   yes   |      -      |   -    |
 
 Coordinators are limited to their own region inside their organization: they
 only see resources and allocations for the region named on their user record.
@@ -148,25 +243,6 @@ only see resources and allocations for the region named on their user record.
   (case-insensitive), so allocations can refer to them by name.
 - An allocation can only reference a resource and a region from its own
   organization.
-=======
-## Roles and permissions
-
-| Action            | Admin | Manager | Coordinator | Viewer |
-|-------------------|:-----:|:-------:|:-----------:|:------:|
-| View everything   |  yes  |   yes   |     yes     |  yes   |
-| Manage inventory  |  yes  |   yes   | own region  |   -    |
-| Manage regions    |  yes  | create/edit |   -    |   -    |
-| Manage allocations|  yes  |   yes   | own region  |   -    |
-| Manage users      |  yes  |    -    |      -      |   -    |
-
-Coordinators are limited to their own region: they only see resources and
-allocations for the region named on their user record.
-
-## Business rules worth knowing
-
-- Resource names and region names are unique (case-insensitive), so
-  allocations can refer to them by name.
->>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
 - An allocation holds stock while it is active (`Pending`, `Approved`,
   `In Transit`, `Delivered`). Creating one deducts stock; cancelling or
   deleting it gives the stock back; editing the quantity moves the
@@ -177,8 +253,7 @@ allocations for the region named on their user record.
 
 ## Data
 
-<<<<<<< HEAD
-The five tables in `data/` ship with sample data for two organizations:
+The tables in `data/` ship with sample data for two organizations:
 **Global Relief Network** (`GRN`, organization 1) and **Hope Foundation**
 (`HOPE`, organization 2).
 
@@ -188,21 +263,10 @@ The five tables in `data/` ship with sample data for two organizations:
 | `resources.csv`      | id, name, category, quantity, unit, region, reorder_level, status, organization_id |
 | `regions.csv`        | id, name, district, coordinator, population, risk_level, organization_id      |
 | `allocations.csv`    | id, resource, region, quantity, priority, date, status, organization_id       |
-| `users.csv`          | id, name, username, role, region, status, organization_id                     |
+| `users.csv`          | id, name, username, password_hash, role, region, status, organization_id      |
+| `audit_log.csv`      | id, organization_id, user_id, username, action, entity, entity_id, timestamp, details |
 
-Delete the files to start from scratch - they are recreated with headers the
-next time the app runs. On a completely empty database the backend also creates
-a single `Default Organization` so the app can start.
-=======
-The four tables in `data/` ship with sample data:
-
-| File               | Columns                                                    |
-|--------------------|------------------------------------------------------------|
-| `resources.csv`    | id, name, category, quantity, unit, region, reorder_level, status |
-| `regions.csv`      | id, name, district, coordinator, population, risk_level    |
-| `allocations.csv`  | id, resource, region, quantity, priority, date, status     |
-| `users.csv`        | id, name, username, role, region, status                   |
-
-Delete the files to start from scratch - they are recreated with headers the
-next time the app runs.
->>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
+`data/auth_state.json` holds failed sign-in counters and is created on demand.
+Delete the CSV files to start from scratch - they are recreated with headers
+the next time the app runs. On a completely empty database the application
+also creates a single `Default Organization` and an `admin` account.

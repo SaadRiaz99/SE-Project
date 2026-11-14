@@ -1,17 +1,24 @@
 [project]
 name = "softwarre"
-<<<<<<< HEAD
-version = "0.2.0"
-=======
-version = "0.1.0"
->>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
-description = "DRAIE - Disaster Resource Allocator & Inventory Engine"
+version = "2.0.0"
+description = "DRAIE - Disaster Resource Allocator & Inventory Engine (FastAPI web edition)"
 readme = "README.md"
 authors = [
     { name = "Saad Bin Riaz", email = "malik.saad.riaz.96@gmail.com" }
 ]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.9",
+    "itsdangerous>=2.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "httpx>=0.27",
+]
 
 [project.scripts]
 softwarre = "softwarre:main"

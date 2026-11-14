@@ -1,10 +1,15 @@
-"""Entry point for the DRAIE desktop application.
+"""Backwards-compatible entry point for the DRAIE web application.
 
-The full UI lives in :mod:`src.presentation.app`.  Run this file (or
-``python -m src.presentation.app``) to launch it.
+Earlier releases launched a desktop window from this module.  The application
+is now a FastAPI web server, but the file is kept so existing shortcuts and
+documentation keep working::
+
+    python dashboard.py
 """
 
-from src.presentation.app import main
+from __future__ import annotations
+
+from src.softwarre import main
 
 if __name__ == "__main__":
     main()

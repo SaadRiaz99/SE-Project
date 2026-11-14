@@ -26,10 +26,7 @@ class Allocation:
 
     FIELDS: ClassVar[tuple[str, ...]] = (
         "id", "resource", "region", "quantity", "priority", "date", "status",
-<<<<<<< HEAD
         "organization_id",
-=======
->>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
     )
 
     id: int | None = None
@@ -39,10 +36,7 @@ class Allocation:
     priority: str = "Medium"
     date: str = ""
     status: str = "Pending"
-<<<<<<< HEAD
     organization_id: int = 1
-=======
->>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
 
     def __post_init__(self):
         self.validate()
@@ -55,7 +49,6 @@ class Allocation:
         self.priority = one_of(self.priority, "priority", PRIORITIES, default="Medium")
         self.date = self._validate_date(self.date)
         self.status = one_of(self.status, "status", STATUSES, default="Pending")
-<<<<<<< HEAD
         self.organization_id = as_int(
             self.organization_id, "organization_id", default=1
         )
@@ -64,11 +57,6 @@ class Allocation:
             raise ValueError("quantity must be greater than zero.")
         if self.organization_id <= 0:
             raise ValueError("organization_id must be a positive number.")
-=======
-
-        if self.quantity <= 0:
-            raise ValueError("quantity must be greater than zero.")
->>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
         return self
 
     @staticmethod
@@ -102,21 +90,15 @@ class Allocation:
             "priority": self.priority,
             "date": self.date,
             "status": self.status,
-<<<<<<< HEAD
             "organization_id": self.organization_id,
-=======
->>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
         }
 
     @classmethod
     def from_row(cls, row: dict) -> "Allocation":
         raw_id = row.get("id")
         record_id = None if raw_id in (None, "") else as_int(raw_id, "id")
-<<<<<<< HEAD
         raw_org = row.get("organization_id")
         organization_id = 1 if raw_org in (None, "") else as_int(raw_org, "organization_id")
-=======
->>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
         return cls(
             id=record_id,
             resource=row.get("resource", ""),
@@ -125,8 +107,5 @@ class Allocation:
             priority=row.get("priority", ""),
             date=row.get("date", ""),
             status=row.get("status", ""),
-<<<<<<< HEAD
             organization_id=organization_id,
-=======
->>>>>>> 6ec5418115a36a814bdd35c551df4cc57c8bebac
         )

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <section class="cards">
+    {% for card in cards %}
+      <article class="stat-card stat-{{ card.tone }}">
+        <span class="stat-value">{{ summary.get(card.key, 0) }}</span>
+        <span class="stat-label">{{ card.label }}</span>
+      </article>
+    {% endfor %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading">
+      <div>
+        <h2>Low Stock Resources</h2>
+        <p class="muted">Items at or below their reorder level, plus out-of-stock rows.</p>
+      </div>
+      <a class="btn btn-small" href="/inventory">Open inventory</a>
+    </div>
+
+    {% if low_stock %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Category</th>
+              <th class="right">Quantity</th>
+              <th class="right">Reorder</th>
+              <th>Region</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in low_stock %}
+              <tr class="{{ 'row-out' if row.status == 'Out of Stock' else 'row-low' }}">
+                <td><strong>{{ row.name }}</strong></td>
+                <td>{{ row.category }}</td>
+                <td class="right">{{ row.quantity }}</td>
+                <td class="right">{{ row.reorder_level }}</td>
+                <td>{{ row.region or '—' }}</td>
+                <td><span class="badge badge-{{ row.status|tone }}">{{ row.status }}</span></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <strong>Everything is stocked.</strong>
+        <span>No resource is currently at or below its reorder level.</span>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

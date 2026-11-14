@@ -1,15 +1,30 @@
-"""Console script behind the ``softwarre`` command."""
+"""Console script behind the ``softwarre`` command.
+
+Starts the DRAIE FastAPI application with Uvicorn.
+"""
 
 from __future__ import annotations
 
 
 def main() -> None:
-    """Launch the DRAIE desktop application."""
+    """Run the DRAIE web server using the environment's configuration."""
+    import uvicorn
+
     try:
-        # Installed layout: the ``src`` folder itself is on sys.path.
-        from presentation.app import main as run_app
+        # Installed layout: the top-level packages sit on sys.path.
+        from web.app import create_app
+        from web.config import Settings
     except ImportError:
         # Running from the project root: imports go through ``src``.
-        from src.presentation.app import main as run_app
+        from src.web.app import create_app
+        from src.web.config import Settings
 
-    run_app()
+    settings = Settings.from_env()
+    uvicorn.run(
+        create_app(settings),
+        host=settings.host,
+        port=settings.port,
+    )
+
+
+__all__ = ["main"]

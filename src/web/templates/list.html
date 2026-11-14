@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <form class="toolbar" method="get" action="/{{ entity.section }}">
+    <div class="search-box">
+      <input type="search" name="q" value="{{ query }}"
+             placeholder="Search {{ entity.entity }}s…" aria-label="Search">
+      <button class="btn" type="submit">Search</button>
+      {% if query %}<a class="btn btn-ghost" href="/{{ entity.section }}">Clear</a>{% endif %}
+    </div>
+    <div class="toolbar-actions">
+      {% if can_export %}
+        <a class="btn" href="/exports/{{ entity.export }}">Export CSV</a>
+      {% endif %}
+      {% if can_create %}
+        <a class="btn btn-primary" href="/{{ entity.section }}/new">
+          + New {{ entity.entity|capitalize }}
+        </a>
+      {% endif %}
+    </div>
+  </form>
+
+  <section class="panel">
+    <div class="panel-heading">
+      <div>
+        <h2>{{ rows|length }} {{ entity.entity }}{{ '' if rows|length == 1 else 's' }}</h2>
+        {% if query %}
+          <p class="muted">Matching “{{ query }}”.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if rows %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              {% for column in entity.columns %}
+                <th class="{{ column.align }}">{{ column.label }}</th>
+              {% endfor %}
+              {% if can_edit or can_delete %}
+                <th class="actions-col">Actions</th>
+              {% endif %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              {% set status_text = row.get('status', '') %}
+              <tr class="{{ 'row-out' if status_text in ('Out of Stock', 'Cancelled', 'Inactive') else ('row-low' if status_text in ('Low', 'Pending', 'In Transit') else '') }}">
+                {% for column in entity.columns %}
+                  <td class="{{ column.align }}">
+                    {% if column.key in ('status', 'risk_level', 'priority') %}
+                      <span class="badge badge-{{ (row.get(column.key) or '')|tone }}">
+                        {{ row.get(column.key) or '—' }}
+                      </span>
+                    {% elif column.key == 'name' %}
+                      <strong>{{ row.get(column.key) or '—' }}</strong>
+                    {% else %}
+                      {{ row.get(column.key) if row.get(column.key) not in (None, '') else '—' }}
+                    {% endif %}
+                  </td>
+                {% endfor %}
+                {% if can_edit or can_delete %}
+                  <td class="actions-col">
+                    <div class="row-actions">
+                      {% if can_edit %}
+                        <a class="btn btn-small" href="/{{ entity.section }}/{{ row.id }}/edit">Edit</a>
+                      {% endif %}
+                      {% if can_delete %}
+                        <form method="post"
+                              action="/{{ entity.section }}/{{ row.id }}/delete"
+                              onsubmit="return confirm('Delete this {{ entity.entity }}? This cannot be undone.');">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                          <button class="btn btn-small btn-danger" type="submit">Delete</button>
+                        </form>
+                      {% endif %}
+                    </div>
+                  </td>
+                {% endif %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <strong>No {{ entity.entity }}s found.</strong>
+        <span>Try a different search or create a new record.</span>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

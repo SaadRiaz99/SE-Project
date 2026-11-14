@@ -1,0 +1,323 @@
+"""Application facade shared by the HTML pages and the JSON API.
+
+The web layer never talks to CSV files directly.  It asks :class:`CsvBackend`
+for the records it needs, and the backend wires those calls to the business
+services, which in turn enforce validation, permissions and tenant isolation.
+
+Keeping the facade thin means both presentation styles - server-rendered
+Jinja pages and the ``/api/v1`` JSON API - exercise exactly the same rules.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+from ..business import (
+    Actor,
+    AllocationService,
+    InventoryService,
+    OrganizationService,
+    RegionService,
+    UserService,
+    build_summary,
+)
+from ..business.errors import AuthorizationError, ValidationError
+from ..data_access import Database
+
+#: Columns that must never leave the server.
+_SECRET_USER_FIELDS = ("password_hash",)
+
+
+def public_user(row: dict) -> dict:
+    """Return a user row without credential material."""
+    return {key: value for key, value in row.items() if key not in _SECRET_USER_FIELDS}
+
+
+class Backend:
+    """Abstract gateway between the presentation and business layers."""
+
+    # ------------------------------------------------------------------
+    # Organizations (tenants)
+    # ------------------------------------------------------------------
+    def list_organizations(self) -> list[dict]:
+        """Return the organizations the current actor may see."""
+        raise _todo("Backend.list_organizations()")
+
+    def add_organization(self, data: dict) -> dict:
+        raise _todo("Backend.add_organization()")
+
+    def update_organization(self, organization_id, data: dict) -> dict:
+        raise _todo("Backend.update_organization()")
+
+    def delete_organization(self, organization_id) -> None:
+        raise _todo("Backend.delete_organization()")
+
+    def get_organization(self, organization_id) -> dict:
+        raise _todo("Backend.get_organization()")
+
+    def current_organization(self) -> dict:
+        raise _todo("Backend.current_organization()")
+
+    def switch_organization(self, organization_id) -> dict:
+        raise _todo("Backend.switch_organization()")
+
+    # ------------------------------------------------------------------
+    # Dashboard
+    # ------------------------------------------------------------------
+    def get_summary(self) -> dict:
+        raise _todo("Backend.get_summary()")
+
+    # ------------------------------------------------------------------
+    # Inventory (resources)
+    # ------------------------------------------------------------------
+    def list_resources(self) -> list[dict]:
+        raise _todo("Backend.list_resources()")
+
+    def get_resource(self, resource_id) -> dict:
+        raise _todo("Backend.get_resource()")
+
+    def add_resource(self, data: dict) -> dict:
+        raise _todo("Backend.add_resource()")
+
+    def update_resource(self, resource_id, data: dict) -> dict:
+        raise _todo("Backend.update_resource()")
+
+    def delete_resource(self, resource_id) -> None:
+        raise _todo("Backend.delete_resource()")
+
+    # ------------------------------------------------------------------
+    # Regions
+    # ------------------------------------------------------------------
+    def list_regions(self) -> list[dict]:
+        raise _todo("Backend.list_regions()")
+
+    def get_region(self, region_id) -> dict:
+        raise _todo("Backend.get_region()")
+
+    def add_region(self, data: dict) -> dict:
+        raise _todo("Backend.add_region()")
+
+    def update_region(self, region_id, data: dict) -> dict:
+        raise _todo("Backend.update_region()")
+
+    def delete_region(self, region_id) -> None:
+        raise _todo("Backend.delete_region()")
+
+    # ------------------------------------------------------------------
+    # Allocations
+    # ------------------------------------------------------------------
+    def list_allocations(self) -> list[dict]:
+        raise _todo("Backend.list_allocations()")
+
+    def get_allocation(self, allocation_id) -> dict:
+        raise _todo("Backend.get_allocation()")
+
+    def add_allocation(self, data: dict) -> dict:
+        raise _todo("Backend.add_allocation()")
+
+    def update_allocation(self, allocation_id, data: dict) -> dict:
+        raise _todo("Backend.update_allocation()")
+
+    def delete_allocation(self, allocation_id) -> None:
+        raise _todo("Backend.delete_allocation()")
+
+    # ------------------------------------------------------------------
+    # Users & roles
+    # ------------------------------------------------------------------
+    def list_users(self) -> list[dict]:
+        raise _todo("Backend.list_users()")
+
+    def get_user(self, user_id) -> dict:
+        raise _todo("Backend.get_user()")
+
+    def add_user(self, data: dict) -> dict:
+        raise _todo("Backend.add_user()")
+
+    def update_user(self, user_id, data: dict) -> dict:
+        raise _todo("Backend.update_user()")
+
+    def delete_user(self, user_id) -> None:
+        raise _todo("Backend.delete_user()")
+
+
+class CsvBackend(Backend):
+    """CSV tables in ``data/`` wired to the business services.
+
+    ``actor`` decides which role and organization the request acts as.  All
+    five tables are scoped by ``organization_id`` and
+    :meth:`switch_organization` rebuilds the services for another tenant.
+    """
+
+    def __init__(self, data_dir=None, actor: Actor | None = None,
+                 organization_id=None):
+        self.database = Database(data_dir)
+        base_actor = actor or Actor(role="Admin")
+        requested_org = (
+            organization_id
+            if organization_id is not None
+            else base_actor.organization_id
+        )
+
+        # Bootstrap the tenant register on a fresh installation.
+        bootstrap = OrganizationService(self.database.organizations, base_actor)
+        if not self.database.organizations.all():
+            bootstrap.create(
+                {
+                    "name": "Default Organization",
+                    "code": "DEFAULT",
+                    "contact": "",
+                    "plan": "Standard",
+                    "status": "Active",
+                }
+            )
+
+        rows = self.database.organizations.all()
+        if not any(str(row.get("id")) == str(requested_org) for row in rows):
+            requested_org = int(rows[0]["id"])
+
+        self.actor = replace(base_actor, organization_id=int(requested_org))
+        self._rebuild_services()
+
+    def _rebuild_services(self) -> None:
+        """Recreate every service for the actor's current organization."""
+        self.organizations = OrganizationService(
+            self.database.organizations, self.actor
+        )
+        self.inventory = InventoryService(self.database.resources, self.actor)
+        self.regions = RegionService(self.database.regions, self.actor)
+        self.allocations = AllocationService(
+            self.database.allocations, self.inventory, self.regions, self.actor
+        )
+        self.users = UserService(self.database.users, self.actor)
+
+    # ------------------------------------------------------------------
+    # Organizations (tenants)
+    # ------------------------------------------------------------------
+    def list_organizations(self) -> list[dict]:
+        return self.organizations.list()
+
+    def get_organization(self, organization_id) -> dict:
+        return self.organizations.get(organization_id)
+
+    def add_organization(self, data: dict) -> dict:
+        return self.organizations.create(data)
+
+    def update_organization(self, organization_id, data: dict) -> dict:
+        return self.organizations.update(organization_id, data)
+
+    def delete_organization(self, organization_id) -> None:
+        self.organizations.delete(organization_id)
+
+    def current_organization(self) -> dict:
+        return self.organizations.get(self.actor.organization_id)
+
+    def switch_organization(self, organization_id) -> dict:
+        if self.actor.role != "Admin":
+            raise AuthorizationError(
+                "Only an Admin can switch to another organization."
+            )
+        organization = self.organizations.require_by_id(organization_id)
+        if not organization.is_active:
+            raise ValidationError("That organization is inactive.")
+        self.actor = replace(
+            self.actor, organization_id=int(organization.id)
+        )
+        self._rebuild_services()
+        return organization.to_row()
+
+    # ------------------------------------------------------------------
+    # Dashboard
+    # ------------------------------------------------------------------
+    def get_summary(self) -> dict:
+        return build_summary(
+            self.inventory,
+            self.regions,
+            self.allocations,
+            self.users,
+            self.organizations,
+        )
+
+    # ------------------------------------------------------------------
+    # Inventory (resources)
+    # ------------------------------------------------------------------
+    def list_resources(self) -> list[dict]:
+        return self.inventory.list()
+
+    def get_resource(self, resource_id) -> dict:
+        return self.inventory.get(resource_id)
+
+    def add_resource(self, data: dict) -> dict:
+        return self.inventory.create(data)
+
+    def update_resource(self, resource_id, data: dict) -> dict:
+        return self.inventory.update(resource_id, data)
+
+    def delete_resource(self, resource_id) -> None:
+        self.inventory.delete(resource_id)
+
+    # ------------------------------------------------------------------
+    # Regions
+    # ------------------------------------------------------------------
+    def list_regions(self) -> list[dict]:
+        return self.regions.list()
+
+    def get_region(self, region_id) -> dict:
+        return self.regions.get(region_id)
+
+    def add_region(self, data: dict) -> dict:
+        return self.regions.create(data)
+
+    def update_region(self, region_id, data: dict) -> dict:
+        return self.regions.update(region_id, data)
+
+    def delete_region(self, region_id) -> None:
+        self.regions.delete(region_id)
+
+    # ------------------------------------------------------------------
+    # Allocations
+    # ------------------------------------------------------------------
+    def list_allocations(self) -> list[dict]:
+        return self.allocations.list()
+
+    def get_allocation(self, allocation_id) -> dict:
+        return self.allocations.get(allocation_id)
+
+    def add_allocation(self, data: dict) -> dict:
+        return self.allocations.create(data)
+
+    def update_allocation(self, allocation_id, data: dict) -> dict:
+        return self.allocations.update(allocation_id, data)
+
+    def delete_allocation(self, allocation_id) -> None:
+        self.allocations.delete(allocation_id)
+
+    # ------------------------------------------------------------------
+    # Users & roles
+    # ------------------------------------------------------------------
+    def list_users(self) -> list[dict]:
+        return [public_user(row) for row in self.users.list()]
+
+    def get_user(self, user_id) -> dict:
+        return public_user(self.users.get(user_id))
+
+    def add_user(self, data: dict) -> dict:
+        return public_user(self.users.create(data))
+
+    def update_user(self, user_id, data: dict) -> dict:
+        return public_user(self.users.update(user_id, data))
+
+    def delete_user(self, user_id) -> None:
+        self.users.delete(user_id)
+
+
+def _todo(what: str) -> NotImplementedError:
+    return NotImplementedError(
+        f"{what} is not implemented yet.\n\n"
+        "Implement it in your Backend subclass and return it from "
+        "src.web.backend.get_backend()."
+    )
+
+
+def get_backend() -> Backend:
+    """Return the default backend used outside a web request (tests, scripts)."""
+    return CsvBackend()
