@@ -18,8 +18,10 @@ SRS*.docx
 Presentation_Prompt.md
 Initial_Project_Proposal.md
 *_Prompt.md
+build_srs_docx.py
 
 # Runtime state (generated, not source)
 data/audit_log.csv
 data/auth_state.json
 data/*.tmp
+data/*.csv
