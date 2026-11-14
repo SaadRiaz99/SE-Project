@@ -1,0 +1,440 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <div class="live-bar">
+    <span class="live-dot" id="live-dot" aria-hidden="true"></span>
+    <strong id="live-state">Live</strong>
+    <span class="muted">Streaming every organization's inventory and demand.</span>
+    <span class="live-time muted" id="live-updated">Updated {{ overview.generated_at }}</span>
+  </div>
+
+  <section class="cards cards-4">
+    {% for card in cards %}
+      <article class="stat-card stat-{{ card.tone }}">
+        <span class="stat-value" id="stat-{{ card.key }}">{{ overview.totals.get(card.key, 0) }}</span>
+        <span class="stat-label">{{ card.label }}</span>
+      </article>
+    {% endfor %}
+  </section>
+
+  <div class="stack">
+    <section class="panel">
+      <div class="panel-heading">
+        <div>
+          <h2>Regions needing attention</h2>
+          <p class="muted">
+            Ranked by need score: risk level, out-of-stock and low-stock items,
+            open dispatch quantities and population.
+          </p>
+        </div>
+        <span class="badge">{{ overview.regions|length }} regions</span>
+      </div>
+
+      <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Need</th>
+                <th>Organization</th>
+                <th>Region</th>
+                <th>Risk</th>
+                <th class="right">Population</th>
+                <th class="right">Items</th>
+                <th class="right">Units</th>
+                <th class="right">Low</th>
+                <th class="right">Out</th>
+                <th class="right">Open Qty</th>
+                <th class="right">Score</th>
+                <th>Why</th>
+              </tr>
+            </thead>
+            <tbody id="region-rows">
+              {% for region in overview.regions %}
+                <tr class="{{ 'row-out' if region.need_label == 'Critical' else ('row-low' if region.need_label == 'High' else '') }}">
+                  <td>
+                    <span class="badge badge-{{ 'low-risk' if region.need_label == 'Low' else region.need_label|lower }}">
+                      {{ region.need_label }}
+                    </span>
+                  </td>
+                  <td>
+                    <strong>{{ region.organization }}</strong><br>
+                    <small class="muted">{{ region.organization_code }}</small>
+                  </td>
+                  <td>
+                    {{ region.name }}
+                    {% if region.district %}<span class="muted">· {{ region.district }}</span>{% endif %}
+                  </td>
+                  <td>
+                    <span class="badge badge-{{ region.risk_level|tone }}">{{ region.risk_level }}</span>
+                  </td>
+                  <td class="right">{{ region.population }}</td>
+                  <td class="right">{{ region.resources }}</td>
+                  <td class="right">{{ region.units }}</td>
+                  <td class="right">{{ region.low_stock }}</td>
+                  <td class="right">{{ region.out_of_stock }}</td>
+                  <td class="right">{{ region.open_quantity }}</td>
+                  <td class="right"><strong>{{ region.need_score }}</strong></td>
+                  <td><small>{{ region.drivers|join(' · ') or '—' }}</small></td>
+                </tr>
+              {% else %}
+                <tr>
+                  <td colspan="12" class="muted">
+                    No regions yet. Add regions in any organization to start scoring need.
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-heading">
+        <div>
+          <h2>Organization inventory</h2>
+          <p class="muted">One row per tenant, with its worst region's need score.</p>
+        </div>
+        <span class="badge">{{ overview.totals.organizations }} organizations</span>
+      </div>
+
+      {% if overview.organizations %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Organization</th>
+                <th>Code</th>
+                <th>Plan</th>
+                <th>Status</th>
+                <th class="right">Regions</th>
+                <th class="right">Items</th>
+                <th class="right">Units</th>
+                <th class="right">Low</th>
+                <th class="right">Out</th>
+                <th class="right">Open</th>
+                <th class="right">Urgent</th>
+                <th>Need</th>
+              </tr>
+            </thead>
+            <tbody id="org-rows">
+              {% for organization in overview.organizations %}
+                <tr>
+                  <td><strong>{{ organization.name }}</strong></td>
+                  <td>{{ organization.code or '—' }}</td>
+                  <td>{{ organization.plan or '—' }}</td>
+                  <td>
+                    <span class="badge badge-{{ organization.status|tone }}">{{ organization.status or '—' }}</span>
+                  </td>
+                  <td class="right">{{ organization.regions }}</td>
+                  <td class="right">{{ organization.resources }}</td>
+                  <td class="right">{{ organization.units }}</td>
+                  <td class="right">{{ organization.low_stock }}</td>
+                  <td class="right">{{ organization.out_of_stock }}</td>
+                  <td class="right">{{ organization.open_allocations }}</td>
+                  <td class="right">{{ organization.urgent_regions }}</td>
+                  <td>
+                    <span class="badge badge-{{ 'low-risk' if organization.need_label == 'Low' else organization.need_label|lower }}">
+                      {{ organization.need_label }} · {{ organization.need_score }}
+                    </span>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <strong>No organizations.</strong>
+          <span>Create a tenant to begin.</span>
+        </div>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-heading">
+        <div>
+          <h2>Network stock watchlist</h2>
+          <p class="muted">Every item at or below its reorder level, across all tenants.</p>
+        </div>
+        <span class="badge">{{ overview.watchlist|length }} items</span>
+      </div>
+
+      <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Organization</th>
+                <th>Item</th>
+                <th>Category</th>
+                <th>Region</th>
+                <th class="right">Quantity</th>
+                <th class="right">Reorder</th>
+                <th>Unit</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="watchlist-rows">
+              {% for item in overview.watchlist %}
+                <tr class="{{ 'row-out' if item.status == 'Out of Stock' else 'row-low' }}">
+                  <td>{{ item.organization }}</td>
+                  <td><strong>{{ item.name }}</strong></td>
+                  <td>{{ item.category }}</td>
+                  <td>{{ item.region or '—' }}</td>
+                  <td class="right">{{ item.quantity }}</td>
+                  <td class="right">{{ item.reorder_level }}</td>
+                  <td>{{ item.unit }}</td>
+                  <td><span class="badge badge-{{ item.status|tone }}">{{ item.status }}</span></td>
+                </tr>
+              {% else %}
+                <tr>
+                  <td colspan="8" class="muted">
+                    Everything is stocked — no item is at or below its reorder level.
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-heading">
+        <div>
+          <h2>Stock by category</h2>
+          <p class="muted">Available units across every organization.</p>
+        </div>
+      </div>
+
+      {% if overview.categories %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th class="right">Items</th>
+                <th class="right">Units</th>
+                <th class="right">Low</th>
+                <th class="right">Out</th>
+              </tr>
+            </thead>
+            <tbody id="category-rows">
+              {% for category in overview.categories %}
+                <tr>
+                  <td><strong>{{ category.category }}</strong></td>
+                  <td class="right">{{ category.items }}</td>
+                  <td class="right">{{ category.units }}</td>
+                  <td class="right">{{ category.low_stock }}</td>
+                  <td class="right">{{ category.out_of_stock }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <strong>No stock recorded.</strong>
+          <span>Add resources to see the category mix.</span>
+        </div>
+      {% endif %}
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const formatter = new Intl.NumberFormat();
+      const dot = document.getElementById("live-dot");
+      const stateLabel = document.getElementById("live-state");
+      const updatedLabel = document.getElementById("live-updated");
+      let pollTimer = null;
+
+      function num(value) {
+        const parsed = Number(value);
+        return formatter.format(Number.isFinite(parsed) ? parsed : 0);
+      }
+
+      function esc(value) {
+        return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+        });
+      }
+
+      function badge(label, cssClass) {
+        return '<span class="badge badge-' + cssClass + '">' + esc(label) + "</span>";
+      }
+
+      function needBadge(label) {
+        const tone = label === "Low" ? "low-risk" : String(label || "").toLowerCase();
+        return badge(label || "Low", tone);
+      }
+
+      function riskBadge(label) {
+        return badge(label || "—", String(label || "neutral").toLowerCase());
+      }
+
+      function statusBadge(label) {
+        const tone = String(label || "neutral").toLowerCase().replace(/ /g, "-");
+        return badge(label || "—", tone);
+      }
+
+      function setState(mode, text) {
+        dot.className = "live-dot" + (mode === "live" ? "" : " is-" + mode);
+        stateLabel.textContent = text;
+      }
+
+      function startPolling() {
+        if (pollTimer) return;
+        pollTimer = window.setInterval(refresh, 5000);
+      }
+
+      function stopPolling() {
+        if (!pollTimer) return;
+        window.clearInterval(pollTimer);
+        pollTimer = null;
+      }
+
+      function renderRegions(regions) {
+        const body = document.getElementById("region-rows");
+        if (!body) return;
+        body.innerHTML = regions.map(function (region) {
+          const rowClass = region.need_label === "Critical"
+            ? " class=\"row-out\""
+            : (region.need_label === "High" ? " class=\"row-low\"" : "");
+          const district = region.district
+            ? ' <span class="muted">· ' + esc(region.district) + "</span>"
+            : "";
+          const why = (region.drivers || []).join(" · ") || "—";
+          return "<tr" + rowClass + ">" +
+            "<td>" + needBadge(region.need_label) + "</td>" +
+            "<td><strong>" + esc(region.organization) + "</strong><br>" +
+              '<small class="muted">' + esc(region.organization_code) + "</small></td>" +
+            "<td>" + esc(region.name) + district + "</td>" +
+            "<td>" + riskBadge(region.risk_level) + "</td>" +
+            '<td class="right">' + num(region.population) + "</td>" +
+            '<td class="right">' + num(region.resources) + "</td>" +
+            '<td class="right">' + num(region.units) + "</td>" +
+            '<td class="right">' + num(region.low_stock) + "</td>" +
+            '<td class="right">' + num(region.out_of_stock) + "</td>" +
+            '<td class="right">' + num(region.open_quantity) + "</td>" +
+            '<td class="right"><strong>' + num(region.need_score) + "</strong></td>" +
+            "<td><small>" + esc(why) + "</small></td>" +
+          "</tr>";
+        }).join("");
+      }
+
+      function renderOrganizations(organizations) {
+        const body = document.getElementById("org-rows");
+        if (!body) return;
+        body.innerHTML = organizations.map(function (organization) {
+          return "<tr>" +
+            "<td><strong>" + esc(organization.name) + "</strong></td>" +
+            "<td>" + esc(organization.code || "—") + "</td>" +
+            "<td>" + esc(organization.plan || "—") + "</td>" +
+            "<td>" + statusBadge(organization.status) + "</td>" +
+            '<td class="right">' + num(organization.regions) + "</td>" +
+            '<td class="right">' + num(organization.resources) + "</td>" +
+            '<td class="right">' + num(organization.units) + "</td>" +
+            '<td class="right">' + num(organization.low_stock) + "</td>" +
+            '<td class="right">' + num(organization.out_of_stock) + "</td>" +
+            '<td class="right">' + num(organization.open_allocations) + "</td>" +
+            '<td class="right">' + num(organization.urgent_regions) + "</td>" +
+            "<td>" + needBadge(organization.need_label) + " · " +
+              num(organization.need_score) + "</td>" +
+          "</tr>";
+        }).join("");
+      }
+
+      function renderWatchlist(items) {
+        const body = document.getElementById("watchlist-rows");
+        if (!body) return;
+        body.innerHTML = items.map(function (item) {
+          const rowClass = item.status === "Out of Stock"
+            ? " class=\"row-out\"" : " class=\"row-low\"";
+          return "<tr" + rowClass + ">" +
+            "<td>" + esc(item.organization) + "</td>" +
+            "<td><strong>" + esc(item.name) + "</strong></td>" +
+            "<td>" + esc(item.category) + "</td>" +
+            "<td>" + esc(item.region || "—") + "</td>" +
+            '<td class="right">' + num(item.quantity) + "</td>" +
+            '<td class="right">' + num(item.reorder_level) + "</td>" +
+            "<td>" + esc(item.unit) + "</td>" +
+            "<td>" + statusBadge(item.status) + "</td>" +
+          "</tr>";
+        }).join("");
+      }
+
+      function renderCategories(categories) {
+        const body = document.getElementById("category-rows");
+        if (!body) return;
+        body.innerHTML = categories.map(function (category) {
+          return "<tr>" +
+            "<td><strong>" + esc(category.category) + "</strong></td>" +
+            '<td class="right">' + num(category.items) + "</td>" +
+            '<td class="right">' + num(category.units) + "</td>" +
+            '<td class="right">' + num(category.low_stock) + "</td>" +
+            '<td class="right">' + num(category.out_of_stock) + "</td>" +
+          "</tr>";
+        }).join("");
+      }
+
+      function renderOverview(data) {
+        Object.keys(data.totals || {}).forEach(function (key) {
+          const cell = document.getElementById("stat-" + key);
+          if (cell) cell.textContent = num(data.totals[key]);
+        });
+        renderRegions(data.regions || []);
+        renderOrganizations(data.organizations || []);
+        renderWatchlist(data.watchlist || []);
+        renderCategories(data.categories || []);
+        if (updatedLabel && data.generated_at) {
+          const when = new Date(data.generated_at);
+          updatedLabel.textContent = "Updated " +
+            (isNaN(when.getTime()) ? data.generated_at : when.toLocaleTimeString());
+        }
+      }
+
+      function refresh() {
+        return fetch("/api/v1/network/overview", {
+          headers: { Accept: "application/json" },
+          cache: "no-store"
+        }).then(function (response) {
+          if (!response.ok) throw new Error("overview unavailable");
+          return response.json();
+        }).then(function (data) {
+          renderOverview(data);
+          setState("live", "Live");
+        }).catch(function () {
+          setState("warn", "Reconnecting");
+        });
+      }
+
+      function connect() {
+        if (!("EventSource" in window)) {
+          startPolling();
+          return;
+        }
+        const source = new EventSource("/api/v1/network/stream");
+        source.addEventListener("snapshot", function (event) {
+          try {
+            renderOverview(JSON.parse(event.data));
+            stopPolling();
+            setState("live", "Live");
+          } catch (error) {
+            setState("warn", "Reconnecting");
+          }
+        });
+        source.onopen = function () {
+          stopPolling();
+          setState("live", "Live");
+        };
+        source.onerror = function () {
+          setState("warn", "Reconnecting");
+          startPolling();
+        };
+      }
+
+      connect();
+    }());
+  </script>
+{% endblock %}

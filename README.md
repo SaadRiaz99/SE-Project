@@ -11,19 +11,12 @@ releases are unchanged - only the presentation layer is new.
 
 - Server-rendered screens with Jinja2 (no JavaScript build step).
 - A documented JSON API at `/api/v1` (OpenAPI/Swagger at `/api/docs`).
+- A live **Network Command Centre** that aggregates every organization's
+  inventory, ranks the regions that need help, and streams updates over
+  Server-Sent Events.
 - Signed-cookie sessions, PBKDF2 password hashing and CSRF protection.
 - An append-only audit log of sign-ins and record changes.
 - Plain CSV files still hold the whole database.
-
-## Documentation
-
-- [`SRS.md`](SRS.md) - Software Requirements Specification for the DRAIE web
-  application (functional requirements, non-functional requirements, data
-  model, API and acceptance criteria).
-- [`SRS.docx`](SRS.docx) - Word-formatted version of the SRS, ready for
-  submission or printing.
-- `build_srs_docx.py` - regenerates the Word file from `SRS.md` after edits
-  (`python build_srs_docx.py SRS.docx`).
 
 ## Getting started
 
@@ -42,8 +35,14 @@ python dashboard.py
 softwarre                   # console script installed with the package
 ```
 
-Sign in with one of the sample accounts (all use the demo password
-`draie123`):
+Sign in with `admin` / `draie123` on a fresh data directory. The application
+creates a `Default Organization` and the Administrator account on first run;
+all demo accounts use the password `draie123` (configurable with
+`DRAIE_DEFAULT_PASSWORD`).
+
+The CSV tables are runtime data and are **ignored by Git**, so a fresh clone
+starts empty. If the original demo dataset is restored locally, it also
+defines these two organizations and their users:
 
 | Username | Role        | Organization            |
 |----------|-------------|-------------------------|
@@ -56,9 +55,6 @@ Sign in with one of the sample accounts (all use the demo password
 | `umair`  | Coordinator | Hope Foundation         |
 | `syed`   | Viewer      | Hope Foundation         |
 
-On a completely empty data directory the application creates a
-`Default Organization` and an `admin` account with the same demo password.
-
 ### Configuration
 
 Every setting can be supplied through an environment variable:
@@ -70,6 +66,7 @@ Every setting can be supplied through an environment variable:
 | `DRAIE_SESSION_MAX_AGE` | `1800`         | Session lifetime in seconds                  |
 | `DRAIE_HTTPS_ONLY`      | `false`        | Mark cookies `Secure` (enable behind HTTPS)  |
 | `DRAIE_DEFAULT_PASSWORD`| `draie123`     | Password given to sample/blank-hash accounts |
+| `DRAIE_NETWORK_REFRESH` | `3`            | Seconds between live network snapshots       |
 | `DRAIE_HOST`            | `127.0.0.1`    | Bind address                                 |
 | `DRAIE_PORT`            | `8000`         | Bind port                                    |
 
@@ -91,6 +88,8 @@ python -m unittest discover -v
 
 `tests/test_web.py` exercises the web layer with FastAPI's `TestClient`:
 sign-in, CSRF, role checks, tenant isolation, HTML CRUD and the JSON API.
+`tests/test_network.py` covers the cross-organization aggregation, need
+scoring, access control and the live snapshot stream.
 
 ## Project layout
 
@@ -141,6 +140,7 @@ can never disagree about permissions or validation.
 |-------------------|---------------------|------------------------------------------|
 | Sign in           | `/login`            | Session cookie + CSRF token              |
 | Dashboard         | `/dashboard`        | Counts, low-stock table, tenant switcher |
+| Network Command   | `/network`          | Live cross-organization view (Admin)     |
 | Inventory         | `/inventory`        | Create/edit/delete resources             |
 | Regions           | `/regions`          | Create/edit/delete regions               |
 | Allocations       | `/allocations`      | Dispatch stock to regions                |
@@ -153,6 +153,31 @@ can never disagree about permissions or validation.
 All state-changing requests require the CSRF token from the signed session.
 Browser forms carry it in a hidden `csrf_token` field; API clients send it in
 the `X-CSRF-Token` header.
+
+## Network Command Centre (live)
+
+`/network` is the "one platform, all organizations" view. Only an Admin can
+open it, and each tenant is still loaded through its own services and actor,
+so tenant isolation is enforced while the numbers are aggregated.
+
+- **Organization inventory** - stock items, available units, low/out counts and
+  open dispatches per tenant.
+- **Regions needing attention** - every region ranked by a 0-100 need score.
+- **Network watchlist** - every item at or below its reorder level anywhere in
+  the network, out-of-stock first.
+- **Stock by category** - available units across all tenants.
+
+The score is deliberately explainable (weights live in
+`src/business/network.py`): risk level, out-of-stock items, low-stock items,
+coverage of open dispatch demand, population and critical-priority dispatches.
+Bands: **Low** `<15`, **Medium** `15-34`, **High** `35-59`, **Critical** `60+`.
+
+The page subscribes to **Server-Sent Events** at
+`/api/v1/network/stream`; the server checks the CSV data every few seconds and
+pushes a new snapshot only when the numbers change. If the stream cannot
+connect, the browser falls back to polling `/api/v1/network/overview` every
+five seconds. `DRAIE_NETWORK_REFRESH` controls the server-side check interval
+(default `3` seconds).
 
 ## JSON API
 
@@ -178,6 +203,8 @@ curl -b cookies.txt -X POST http://127.0.0.1:8000/api/v1/inventory \
 | `POST`              | `/api/v1/auth/logout`             | End the session                 |
 | `GET`               | `/api/v1/auth/me`                 | Current user, tenant and CSRF   |
 | `GET`               | `/api/v1/dashboard`               | Summary counts and low stock    |
+| `GET`               | `/api/v1/network/overview`        | Cross-organization snapshot (Admin) |
+| `GET`               | `/api/v1/network/stream`          | Live SSE snapshots (Admin, `?once=1` for one event) |
 | `GET/POST`          | `/api/v1/{entity}`                | List or create records          |
 | `GET/PATCH/DELETE`  | `/api/v1/{entity}/{id}`           | Read, update or delete a record |
 | `POST`              | `/api/v1/organizations/{id}/activate` | Switch active tenant (Admin) |
@@ -215,6 +242,8 @@ never include `password_hash`.
   reloads with that tenant's data.
 - Only an `Admin` can switch organizations and manage the tenant register.
   Other roles always see just their own organization.
+- The Admin-only **Network Command Centre** reads every tenant through its own
+  scoped services to build one aggregated, read-only operational picture.
 - Resource and region names are unique **per organization**; usernames stay
   unique across the whole platform so sign-in is unambiguous.
 - You cannot delete the organization you are currently using.
@@ -225,6 +254,7 @@ never include `password_hash`.
 |--------------------------|:-----:|:-------:|:-----------:|:------:|
 | View own organization    |  yes  |   yes   |     yes     |  yes   |
 | View all organizations   |  yes  |    -    |      -      |   -    |
+| View network command     |  yes  |    -    |      -      |   -    |
 | Manage organizations     |  yes  |    -    |      -      |   -    |
 | Switch organization      |  yes  |    -    |      -      |   -    |
 | Manage inventory         |  yes  |   yes   | own region  |   -    |
@@ -253,9 +283,11 @@ only see resources and allocations for the region named on their user record.
 
 ## Data
 
-The tables in `data/` ship with sample data for two organizations:
-**Global Relief Network** (`GRN`, organization 1) and **Hope Foundation**
-(`HOPE`, organization 2).
+The CSV tables are runtime state and are **ignored by Git** (see
+`.gitignore`). On first run the application creates them with headers; on a
+completely empty database it also creates the `Default Organization` and the
+`admin` account. Restore or import the demo dataset to get the GRN and HOPE
+organizations.
 
 | File                 | Columns                                                                       |
 |----------------------|-------------------------------------------------------------------------------|

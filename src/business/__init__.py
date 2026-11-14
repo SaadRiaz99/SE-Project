@@ -10,6 +10,7 @@ from .allocations import AllocationService
 from .dashboard import build_summary
 from .errors import AuthorizationError, ValidationError
 from .inventory import InventoryService
+from .network import build_network_overview, need_label
 from .organizations import OrganizationService
 from .permissions import (
     ACTIONS,
@@ -33,10 +34,12 @@ __all__ = [
     "RegionService",
     "UserService",
     "ValidationError",
+    "build_network_overview",
     "build_summary",
     "can",
     "ensure_tenant",
     "in_scope",
     "in_tenant",
+    "need_label",
     "require",
 ]

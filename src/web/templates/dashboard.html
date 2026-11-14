@@ -1,6 +1,15 @@
 {% extends "base.html" %}
 
 {% block content %}
+  {% if current_user and current_user.role == 'Admin' %}
+    <div class="toolbar">
+      <span class="muted">See every organization's inventory in one live view.</span>
+      <div class="toolbar-actions">
+        <a class="btn btn-primary" href="/network">Open Network Command Centre</a>
+      </div>
+    </div>
+  {% endif %}
+
   <section class="cards">
     {% for card in cards %}
       <article class="stat-card stat-{{ card.tone }}">

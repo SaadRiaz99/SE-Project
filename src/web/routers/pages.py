@@ -311,6 +311,44 @@ def dashboard(request: Request):
 
 
 # ---------------------------------------------------------------------------
+# Network command centre
+# ---------------------------------------------------------------------------
+@router.get("/network")
+def network_page(request: Request):
+    user = session_user(request)
+    if user.role != "Admin":
+        return _not_allowed(
+            request, "Only an Admin can open the network command centre."
+        )
+
+    backend = backend_for(request, user)
+    overview = backend.network_overview()
+    cards = [
+        {"key": "organizations", "label": "Organizations", "tone": "blue"},
+        {"key": "regions", "label": "Regions", "tone": "cyan"},
+        {"key": "resources", "label": "Stock Items", "tone": "purple"},
+        {"key": "units", "label": "Available Units", "tone": "green"},
+        {"key": "low_stock", "label": "Low Stock", "tone": "red"},
+        {"key": "out_of_stock", "label": "Out of Stock", "tone": "red"},
+        {"key": "open_allocations", "label": "Open Dispatches", "tone": "teal"},
+        {"key": "urgent_regions", "label": "Urgent Regions", "tone": "red"},
+    ]
+    return render(
+        request,
+        "network.html",
+        active_section="network",
+        page_title="Network Command Centre",
+        page_subtitle=(
+            "Every organization, every region, one live inventory picture. "
+            "Need scores combine risk, stock shortages and open dispatches."
+        ),
+        overview=overview,
+        cards=cards,
+        **_context_for_page(request, backend=backend, user=user),
+    )
+
+
+# ---------------------------------------------------------------------------
 # Organizations: switching the active tenant
 # ---------------------------------------------------------------------------
 @router.post("/organizations/switch")

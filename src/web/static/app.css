@@ -257,6 +257,42 @@ input:focus, select:focus {
 .stat-red { border-top-color: var(--danger); }
 .stat-teal { border-top-color: #0f766e; }
 
+/* ------------------------------------------------------------------ */
+/* Network command centre                                              */
+/* ------------------------------------------------------------------ */
+.cards.cards-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+.live-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow);
+  font-size: 13px;
+}
+.live-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 0 0 rgba(16, 185, 129, .55);
+  animation: live-pulse 2s infinite;
+}
+.live-dot.is-warn { background: #f59e0b; animation: none; }
+.live-dot.is-error { background: var(--danger); animation: none; }
+.live-time { margin-left: auto; font-size: 12px; }
+
+@keyframes live-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, .55); }
+  70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+
 .panel {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -417,11 +453,13 @@ input:focus, select:focus {
 /* ------------------------------------------------------------------ */
 @media (max-width: 1280px) {
   .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cards.cards-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 1024px) {
   .sidebar { width: 210px; flex-basis: 210px; }
   .main { padding: 22px 18px 16px; }
   .search-box input[type="search"] { width: 190px; }
+  .cards.cards-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 860px) {
   .layout { display: block; }
@@ -436,8 +474,10 @@ input:focus, select:focus {
 }
 @media (max-width: 640px) {
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cards.cards-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .main { padding: 16px 12px; }
   .search-box, .search-box input[type="search"] { width: 100%; }
   .toolbar { align-items: stretch; }
   .toolbar-actions { justify-content: stretch; }
+  .live-time { margin-left: 0; width: 100%; }
 }

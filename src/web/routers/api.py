@@ -11,10 +11,13 @@ requests must also send the session's CSRF token in ``X-CSRF-Token``.
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
+import json
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import StreamingResponse
 
 from ...business import AuthorizationError, can
 from .. import audit
@@ -213,6 +216,60 @@ def dashboard(request: Request) -> dict:
         ],
         "organization": _organization_payload(backend),
     }
+
+
+# ---------------------------------------------------------------------------
+# Network command centre (all tenants, Admin only)
+# ---------------------------------------------------------------------------
+@router.get("/network/overview", tags=["network"])
+def network_overview(request: Request) -> dict:
+    """Aggregate inventory, regions and demand across every organization."""
+    user = session_user(request)
+    require_role(user, "Admin")
+    return backend_for(request, user).network_overview()
+
+
+@router.get("/network/stream", tags=["network"])
+async def network_stream(request: Request):
+    """Server-Sent Events stream that pushes a snapshot whenever data changes.
+
+    The browser subscribes with ``EventSource``; the connection is read-only
+    and carries the same signed session cookie as the rest of the app.
+    """
+    user = session_user(request)
+    require_role(user, "Admin")
+    settings = get_settings(request)
+    once = request.query_params.get("once") in {"1", "true", "yes"}
+
+    async def snapshots():
+        last_revision = None
+        while True:
+            if await request.is_disconnected():
+                break
+
+            overview = CsvBackend(
+                settings.data_dir, actor=user.actor
+            ).network_overview()
+            if overview["revision"] != last_revision:
+                last_revision = overview["revision"]
+                payload = json.dumps(overview, separators=(",", ":"))
+                yield f"event: snapshot\ndata: {payload}\n\n"
+                if once:
+                    break
+            else:
+                yield ": keep-alive\n\n"
+
+            await asyncio.sleep(settings.network_refresh_seconds)
+
+    return StreamingResponse(
+        snapshots(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @router.get("/audit", tags=["audit"])

@@ -19,6 +19,7 @@ from ..business import (
     OrganizationService,
     RegionService,
     UserService,
+    build_network_overview,
     build_summary,
 )
 from ..business.errors import AuthorizationError, ValidationError
@@ -66,6 +67,9 @@ class Backend:
     # ------------------------------------------------------------------
     def get_summary(self) -> dict:
         raise _todo("Backend.get_summary()")
+
+    def network_overview(self) -> dict:
+        raise _todo("Backend.network_overview()")
 
     # ------------------------------------------------------------------
     # Inventory (resources)
@@ -236,6 +240,38 @@ class CsvBackend(Backend):
             self.users,
             self.organizations,
         )
+
+    def network_overview(self) -> dict:
+        """Aggregate every tenant into one read-only command-centre view.
+
+        The caller must be a platform Admin.  Each organization is loaded
+        through its own services and actor, so tenant isolation (and the
+        region rules for coordinators) is still enforced while the numbers
+        are gathered.
+        """
+        if self.actor.role != "Admin":
+            raise AuthorizationError(
+                "Only an Admin can open the network command centre."
+            )
+
+        snapshots = []
+        for organization in self.organizations.list():
+            organization_id = int(organization["id"])
+            actor = replace(self.actor, organization_id=organization_id)
+            inventory = InventoryService(self.database.resources, actor)
+            regions = RegionService(self.database.regions, actor)
+            allocations = AllocationService(
+                self.database.allocations, inventory, regions, actor
+            )
+            snapshots.append(
+                {
+                    "organization": organization,
+                    "resources": inventory.list(),
+                    "regions": regions.list(),
+                    "allocations": allocations.list(),
+                }
+            )
+        return build_network_overview(snapshots)
 
     # ------------------------------------------------------------------
     # Inventory (resources)

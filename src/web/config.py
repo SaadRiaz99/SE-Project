@@ -39,6 +39,7 @@ class Settings:
     default_password: str = "draie123"
     host: str = "127.0.0.1"
     port: int = 8000
+    network_refresh_seconds: int = 3
     app_name: str = "DRAIE"
     version: str = "2.0.0"
 
@@ -56,4 +57,7 @@ class Settings:
             default_password=os.getenv("DRAIE_DEFAULT_PASSWORD", "draie123"),
             host=os.getenv("DRAIE_HOST", "127.0.0.1"),
             port=int(os.getenv("DRAIE_PORT", "8000")),
+            network_refresh_seconds=max(
+                1, int(os.getenv("DRAIE_NETWORK_REFRESH", "3"))
+            ),
         )
