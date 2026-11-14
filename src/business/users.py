@@ -42,6 +42,17 @@ class UserService:
         ensure_tenant(self.actor, user.organization_id)
         return user.to_row()
 
+    def username_taken(self, username: str) -> bool:
+        """Return True when the username already exists anywhere on the platform.
+
+        Usernames identify an account at sign-in, so they are unique across
+        all organizations.  This helper performs no permission check because
+        it is used by the public registration flow before a session exists;
+        it only reveals whether a name is available.
+        """
+        wanted = (username or "").strip().casefold()
+        return any(user.username.casefold() == wanted for user in self._records())
+
     # ------------------------------------------------------------------
     # Writing
     # ------------------------------------------------------------------

@@ -9,14 +9,17 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse, StreamingResponse
 
-from ...business import AuthorizationError, ValidationError, can
+from ...business import Actor, AuthorizationError, ValidationError, can
 from ...business.errors import ValidationError as BusinessValidationError
+from ...models.organization import PLANS
 from .. import audit
+from ..backend import CsvBackend
 from ..dependencies import (
     CurrentUser,
     backend_for,
@@ -32,6 +35,11 @@ from ..errors import NotAuthenticated
 from ..security import authenticate, hash_password
 
 router = APIRouter()
+
+#: Sign-up format checks.  They are intentionally simple and explainable.
+_USERNAME_RE = re.compile(r"^[A-Za-z0-9._-]{3,32}$")
+_ORG_CODE_RE = re.compile(r"^[A-Z0-9-]{2,12}$")
+MIN_PASSWORD_LENGTH = 8
 
 
 # ---------------------------------------------------------------------------
@@ -190,6 +198,45 @@ def _record_error_message(exc: Exception) -> str:
     return str(exc) or "The request could not be completed."
 
 
+def _register_values(form) -> dict:
+    """Read the public sign-up form into a template-friendly dictionary."""
+    return {
+        "name": str(form.get("name", "")).strip(),
+        "code": str(form.get("code", "")).strip().upper(),
+        "contact": str(form.get("contact", "")).strip(),
+        "plan": str(form.get("plan", "Standard")).strip() or "Standard",
+        "manager_name": str(form.get("manager_name", "")).strip(),
+        "username": str(form.get("username", "")).strip(),
+    }
+
+
+def _registration_error(values: dict, form) -> str:
+    """Validate sign-up input before it reaches the business layer."""
+    if not values["name"]:
+        return "Organization name is required."
+    if not _ORG_CODE_RE.fullmatch(values["code"]):
+        return (
+            "Organization code must be 2-12 letters, digits or hyphens "
+            "(for example RELIEF-01)."
+        )
+    if values["plan"] not in PLANS:
+        return "Choose a valid plan."
+    if not values["manager_name"]:
+        return "Manager name is required."
+    if not _USERNAME_RE.fullmatch(values["username"]):
+        return (
+            "Username must be 3-32 letters, digits, dots, underscores or "
+            "hyphens."
+        )
+    password = str(form.get("password", ""))
+    confirmation = str(form.get("confirm_password", ""))
+    if len(password) < MIN_PASSWORD_LENGTH:
+        return f"Password must be at least {MIN_PASSWORD_LENGTH} characters long."
+    if password != confirmation:
+        return "The two passwords do not match."
+    return ""
+
+
 # ---------------------------------------------------------------------------
 # Authentication
 # ---------------------------------------------------------------------------
@@ -203,6 +250,11 @@ def login_form(request: Request):
         page_title="Sign in",
         page_subtitle="",
         error="",
+        notice=(
+            "Organization registered. Sign in with the manager account you created."
+            if request.query_params.get("registered") == "1"
+            else ""
+        ),
         username="",
         next_url=safe_next(request.query_params.get("next")),
         active_section="login",
@@ -248,6 +300,72 @@ async def login_submit(request: Request):
         details="Signed in through the web interface.",
     )
     return RedirectResponse(next_url, status_code=303)
+
+
+@router.get("/register")
+def register_form(request: Request):
+    if optional_current_user(request) is not None:
+        return RedirectResponse("/dashboard", status_code=303)
+    return render(
+        request,
+        "register.html",
+        page_title="Register organization",
+        page_subtitle="",
+        error="",
+        values={"plan": "Standard"},
+        plans=PLANS,
+        active_section="register",
+    )
+
+
+@router.post("/register")
+async def register_submit(request: Request):
+    form = await request.form()
+    await verify_csrf(request)
+    values = _register_values(form)
+    error = _registration_error(values, form)
+
+    if not error:
+        settings = get_settings(request)
+        backend = CsvBackend(
+            settings.data_dir, actor=Actor(role="Admin", organization_id=0)
+        )
+        try:
+            result = backend.register_organization(
+                {**values, "password": str(form.get("password", ""))}
+            )
+        except (ValidationError, BusinessValidationError) as exc:
+            error = _record_error_message(exc)
+        else:
+            organization = result["organization"]
+            manager = result["user"]
+            audit.record(
+                settings.data_dir,
+                user_id=manager.get("id"),
+                username=manager.get("username", ""),
+                organization_id=organization.get("id"),
+                action="register",
+                entity="organization",
+                entity_id=organization.get("id"),
+                details=(
+                    f"Self-registered {organization.get('name')} "
+                    f"({organization.get('code')}) with manager account "
+                    f"{manager.get('username')}."
+                ),
+            )
+            return RedirectResponse("/login?registered=1", status_code=303)
+
+    return render(
+        request,
+        "register.html",
+        status_code=400,
+        page_title="Register organization",
+        page_subtitle="",
+        error=error,
+        values=values,
+        plans=PLANS,
+        active_section="register",
+    )
 
 
 @router.post("/logout")

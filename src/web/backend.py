@@ -24,6 +24,7 @@ from ..business import (
 )
 from ..business.errors import AuthorizationError, ValidationError
 from ..data_access import Database
+from .security import hash_password
 
 #: Columns that must never leave the server.
 _SECRET_USER_FIELDS = ("password_hash",)
@@ -61,6 +62,10 @@ class Backend:
 
     def switch_organization(self, organization_id) -> dict:
         raise _todo("Backend.switch_organization()")
+
+    def register_organization(self, data: dict) -> dict:
+        """Create a new tenant plus its first Manager account."""
+        raise _todo("Backend.register_organization()")
 
     # ------------------------------------------------------------------
     # Dashboard
@@ -228,6 +233,69 @@ class CsvBackend(Backend):
         )
         self._rebuild_services()
         return organization.to_row()
+
+    def register_organization(self, data: dict) -> dict:
+        """Create a new organization and its first Manager in one operation.
+
+        Registration happens before anyone is signed in, so the work is done
+        with a platform-admin actor.  The organization is rolled back if the
+        Manager account cannot be created, which keeps the tenant register
+        free of half-registered organizations.
+        """
+        name = str(data.get("name") or "").strip()
+        code = str(data.get("code") or "").strip().upper()
+        contact = str(data.get("contact") or "").strip()
+        plan = str(data.get("plan") or "Standard").strip() or "Standard"
+        manager_name = str(data.get("manager_name") or "").strip()
+        username = str(data.get("username") or "").strip()
+        password = str(data.get("password") or "")
+
+        if len(password) < 8:
+            raise ValidationError(
+                "The manager password must be at least 8 characters long."
+            )
+
+        platform_admin = Actor(role="Admin", organization_id=0)
+        organizations = OrganizationService(
+            self.database.organizations, platform_admin
+        )
+        users = UserService(self.database.users, platform_admin)
+        if users.username_taken(username):
+            raise ValidationError(f"The username {username!r} is already taken.")
+
+        organization = organizations.create(
+            {
+                "name": name,
+                "code": code,
+                "contact": contact,
+                "plan": plan,
+                "status": "Active",
+            }
+        )
+
+        try:
+            manager = UserService(
+                self.database.users,
+                replace(platform_admin, organization_id=int(organization["id"])),
+            ).create(
+                {
+                    "name": manager_name or f"{organization['name']} Manager",
+                    "username": username,
+                    "password_hash": hash_password(password),
+                    "role": "Manager",
+                    "region": "",
+                    "status": "Active",
+                    "organization_id": organization["id"],
+                }
+            )
+        except Exception:
+            organizations.delete(organization["id"])
+            raise
+
+        return {
+            "organization": organization,
+            "user": public_user(manager),
+        }
 
     # ------------------------------------------------------------------
     # Dashboard

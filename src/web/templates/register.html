@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Register organization · DRAIE</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='app.css') }}">
+  <link rel="icon" href="{{ url_for('static', path='favicon.svg') }}" type="image/svg+xml">
+</head>
+<body class="login-body">
+  <main class="login-shell login-shell-wide">
+    <section class="login-brand">
+      <span class="brand-mark brand-mark-large">D</span>
+      <h1>DRAIE</h1>
+      <p>Disaster Resource Allocator &amp; Inventory Engine</p>
+      <ul>
+        <li>One platform for every relief organization</li>
+        <li>Track inventory and regional need in real time</li>
+        <li>Each organization's data stays isolated</li>
+      </ul>
+    </section>
+
+    <section class="login-card">
+      <h2>Register your organization</h2>
+      <p class="muted">
+        Create a workspace for your relief organization. The first account is
+        its <strong>Manager</strong>; you can sign in as soon as registration
+        finishes.
+      </p>
+
+      {% if error %}
+        <div class="flash flash-error" role="alert">{{ error }}</div>
+      {% endif %}
+
+      <form method="post" action="/register" class="stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+        <div class="signup-grid">
+          <label class="form-field">
+            <span>Organization name</span>
+            <input name="name" value="{{ values.get('name', '') }}"
+                   required autofocus maxlength="80" placeholder="e.g. Hope Relief Trust">
+          </label>
+
+          <label class="form-field">
+            <span>Organization code</span>
+            <input name="code" value="{{ values.get('code', '') }}"
+                   required maxlength="12" placeholder="e.g. HOPE-01"
+                   pattern="[A-Za-z0-9-]{2,12}">
+            <small class="help">2–12 letters, digits or hyphens. Used to identify the tenant.</small>
+          </label>
+
+          <label class="form-field">
+            <span>Contact email or phone <span class="muted">(optional)</span></span>
+            <input name="contact" value="{{ values.get('contact', '') }}"
+                   maxlength="120" placeholder="relief@example.org">
+          </label>
+
+          <label class="form-field">
+            <span>Plan</span>
+            <select name="plan">
+              {% for plan in plans %}
+                <option value="{{ plan }}" {{ 'selected' if values.get('plan', 'Standard') == plan else '' }}>
+                  {{ plan }}
+                </option>
+              {% endfor %}
+            </select>
+          </label>
+        </div>
+
+        <hr class="signup-divider">
+
+        <p class="signup-heading">Manager account</p>
+
+        <div class="signup-grid">
+          <label class="form-field">
+            <span>Full name</span>
+            <input name="manager_name" value="{{ values.get('manager_name', '') }}"
+                   required maxlength="80" placeholder="e.g. Amna Malik">
+          </label>
+
+          <label class="form-field">
+            <span>Username</span>
+            <input name="username" value="{{ values.get('username', '') }}"
+                   required maxlength="32" autocomplete="username"
+                   placeholder="e.g. amna"
+                   pattern="[A-Za-z0-9._-]{3,32}">
+            <small class="help">3–32 letters, digits, dots, underscores or hyphens.</small>
+          </label>
+
+          <label class="form-field">
+            <span>Password</span>
+            <input name="password" type="password" autocomplete="new-password"
+                   required minlength="8" placeholder="At least 8 characters">
+          </label>
+
+          <label class="form-field">
+            <span>Confirm password</span>
+            <input name="confirm_password" type="password" autocomplete="new-password"
+                   required minlength="8" placeholder="Repeat the password">
+          </label>
+        </div>
+
+        <button class="btn btn-primary btn-block" type="submit">
+          Create organization &amp; manager
+        </button>
+      </form>
+
+      <p class="login-switch">
+        Already registered?
+        <a href="/login">Sign in</a>
+      </p>
+    </section>
+  </main>
+</body>
+</html>

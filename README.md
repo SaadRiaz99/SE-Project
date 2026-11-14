@@ -35,25 +35,20 @@ python dashboard.py
 softwarre                   # console script installed with the package
 ```
 
-Sign in with `admin` / `draie123` on a fresh data directory. The application
-creates a `Default Organization` and the Administrator account on first run;
-all demo accounts use the password `draie123` (configurable with
-`DRAIE_DEFAULT_PASSWORD`).
+DRAIE ships with exactly two sign-in accounts, both using the demo password
+`draie123` (configurable with `DRAIE_DEFAULT_PASSWORD`):
 
-The CSV tables are runtime data and are **ignored by Git**, so a fresh clone
-starts empty. If the original demo dataset is restored locally, it also
-defines these two organizations and their users:
+| Username  | Role        | Purpose                                   |
+|-----------|-------------|-------------------------------------------|
+| `admin`   | Admin       | Platform administrator, sees every tenant |
+| `manager` | Manager     | Runs the default organization's operations |
 
-| Username | Role        | Organization            |
-|----------|-------------|-------------------------|
-| `saad`   | Admin       | Global Relief Network   |
-| `ayesha` | Manager     | Global Relief Network   |
-| `ali`    | Coordinator | Global Relief Network   |
-| `sara`   | Coordinator | Global Relief Network   |
-| `bilal`  | Viewer      | Global Relief Network   |
-| `nadia`  | Manager     | Hope Foundation         |
-| `umair`  | Coordinator | Hope Foundation         |
-| `syed`   | Viewer      | Hope Foundation         |
+On a fresh data directory the application creates a `Default Organization`
+plus those two accounts. The CSV tables are runtime data and are **ignored by
+Git**, so a fresh clone starts empty. Additional organizations register
+themselves through the public sign-up page at `/register`: registration creates
+an Active organization and its first **Manager** account, then sends the
+Manager to `/login`.
 
 ### Configuration
 
@@ -106,7 +101,7 @@ src/
     dependencies.py      Session, tenant and CSRF helpers
     backend.py           Facade over the business services
     entities.py          List/form metadata driving the generic screens
-    seed.py              First-run tenant and admin bootstrap
+    seed.py              First-run tenant and two-account bootstrap
     audit.py             Append-only audit log
     routers/
       pages.py           Server-rendered HTML routes
@@ -139,6 +134,7 @@ can never disagree about permissions or validation.
 | Screen            | Path                | Notes                                    |
 |-------------------|---------------------|------------------------------------------|
 | Sign in           | `/login`            | Session cookie + CSRF token              |
+| Register org      | `/register`         | Public sign-up: organization + Manager   |
 | Dashboard         | `/dashboard`        | Counts, low-stock table, tenant switcher |
 | Network Command   | `/network`          | Live cross-organization view (Admin)     |
 | Inventory         | `/inventory`        | Create/edit/delete resources             |
@@ -152,7 +148,9 @@ can never disagree about permissions or validation.
 
 All state-changing requests require the CSRF token from the signed session.
 Browser forms carry it in a hidden `csrf_token` field; API clients send it in
-the `X-CSRF-Token` header.
+the `X-CSRF-Token` header. The public `/register` form uses the same CSRF token
+and validates organization code, username uniqueness and password strength
+before creating anything.
 
 ## Network Command Centre (live)
 
@@ -187,7 +185,7 @@ Log in through the API to obtain a CSRF token:
 ```bash
 curl -c cookies.txt -X POST http://127.0.0.1:8000/api/v1/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"username":"saad","password":"draie123"}'
+  -d '{"username":"admin","password":"draie123"}'
 
 curl -b cookies.txt http://127.0.0.1:8000/api/v1/inventory
 curl -b cookies.txt -X POST http://127.0.0.1:8000/api/v1/inventory \
@@ -286,8 +284,7 @@ only see resources and allocations for the region named on their user record.
 The CSV tables are runtime state and are **ignored by Git** (see
 `.gitignore`). On first run the application creates them with headers; on a
 completely empty database it also creates the `Default Organization` and the
-`admin` account. Restore or import the demo dataset to get the GRN and HOPE
-organizations.
+`admin` and `manager` accounts. Restore or import a dataset to populate it.
 
 | File                 | Columns                                                                       |
 |----------------------|-------------------------------------------------------------------------------|
@@ -301,4 +298,4 @@ organizations.
 `data/auth_state.json` holds failed sign-in counters and is created on demand.
 Delete the CSV files to start from scratch - they are recreated with headers
 the next time the app runs. On a completely empty database the application
-also creates a single `Default Organization` and an `admin` account.
+also creates a `Default Organization` plus the `admin` and `manager` accounts.

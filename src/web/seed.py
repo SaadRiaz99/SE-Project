@@ -10,7 +10,13 @@ from .security import create_user_row, ensure_password_hashes
 
 
 def seed(settings: Settings) -> None:
-    """Make sure the application always has a tenant and an Administrator."""
+    """Make sure the application always has a tenant and its two accounts.
+
+    A fresh database receives exactly two sign-in accounts: the platform
+    ``admin`` (Admin) and ``manager`` (Manager).  Both use the configured
+    default password so the project can be demonstrated immediately.
+    Existing databases are never modified here.
+    """
     settings.data_dir.mkdir(parents=True, exist_ok=True)
 
     # CsvBackend creates a Default Organization when the tenant table is empty.
@@ -30,5 +36,13 @@ def seed(settings: Settings) -> None:
         username="admin",
         password=settings.default_password,
         role="Admin",
+        organization_id=organization_id,
+    )
+    create_user_row(
+        settings.data_dir,
+        name="Operations Manager",
+        username="manager",
+        password=settings.default_password,
+        role="Manager",
         organization_id=organization_id,
     )

@@ -11,9 +11,12 @@ from html import unescape
 from fastapi.testclient import TestClient
 
 from src.web.app import create_app
+from src.web import audit
 from src.web.backend import CsvBackend
 from src.web.config import Settings
 from src.web.security import create_user_row
+
+from src.business import Actor
 
 PASSWORD = "draie123"
 CSRF_RE = re.compile(r'name="csrf_token" value="([^"]+)"')
@@ -38,7 +41,8 @@ class WebTestCase(unittest.TestCase):
         self.client.__enter__()
         self.addCleanup(self.client.__exit__, None, None, None)
 
-        # The lifespan seeded a Default Organization and an "admin" account.
+        # The lifespan seeded a Default Organization plus the admin and
+        # manager accounts.
         admin = CsvBackend(self.data_dir)
         self.alpha = admin.current_organization()
         self.beta = admin.add_organization(
@@ -51,14 +55,6 @@ class WebTestCase(unittest.TestCase):
             }
         )
 
-        create_user_row(
-            self.data_dir,
-            name="Alpha Manager",
-            username="manager",
-            password=PASSWORD,
-            role="Manager",
-            organization_id=self.alpha["id"],
-        )
         create_user_row(
             self.data_dir,
             name="Alpha Viewer",
@@ -129,6 +125,7 @@ class AuthenticationTests(WebTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn("Sign in", response.text)
+        self.assertIn("Register your organization", response.text)
 
     def test_login_with_valid_credentials(self):
         self.login()
@@ -180,6 +177,149 @@ class AuthenticationTests(WebTestCase):
 
         self.assertEqual(response.status_code, 303)
         self.assertEqual(self.client.get("/dashboard", follow_redirects=False).status_code, 303)
+
+
+class RegistrationTests(WebTestCase):
+    """Public sign-up: an organization plus its first Manager account."""
+
+    def registration_data(self, **overrides) -> dict:
+        data = {
+            "name": "New Relief Trust",
+            "code": "NEW-01",
+            "contact": "hello@newrelief.org",
+            "plan": "Standard",
+            "manager_name": "New Manager",
+            "username": "newmanager",
+            "password": "secret123",
+            "confirm_password": "secret123",
+        }
+        data.update(overrides)
+        return data
+
+    def register(self, **overrides):
+        token = self.page_csrf("/register")
+        return self.client.post(
+            "/register",
+            data={"csrf_token": token, **self.registration_data(**overrides)},
+            follow_redirects=False,
+        )
+
+    def test_registration_page_renders(self):
+        response = self.client.get("/register")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Register your organization", response.text)
+        self.assertIn("Manager account", response.text)
+
+    def test_registration_creates_organization_and_manager(self):
+        response = self.register()
+
+        self.assertEqual(response.status_code, 303, response.text)
+        self.assertEqual(response.headers["location"], "/login?registered=1")
+
+        organizations = CsvBackend(self.data_dir).list_organizations()
+        created = next(row for row in organizations if row["code"] == "NEW-01")
+        self.assertEqual(created["name"], "New Relief Trust")
+        self.assertEqual(created["status"], "Active")
+
+        users = CsvBackend(
+            self.data_dir,
+            actor=Actor(role="Admin", organization_id=created["id"]),
+            organization_id=created["id"],
+        ).list_users()
+        manager = next(row for row in users if row["username"] == "newmanager")
+        self.assertEqual(manager["role"], "Manager")
+        self.assertEqual(manager["organization_id"], created["id"])
+        self.assertNotIn("password_hash", manager)
+
+        # The new manager can sign in straight away.
+        self.login("newmanager", "secret123")
+        self.assertIn("New Manager", self.client.get("/dashboard").text)
+
+    def test_registered_manager_only_sees_their_own_organization(self):
+        self.register()
+        created = next(
+            row
+            for row in CsvBackend(self.data_dir).list_organizations()
+            if row["code"] == "NEW-01"
+        )
+
+        organizations = CsvBackend(
+            self.data_dir,
+            actor=Actor(role="Manager", organization_id=created["id"]),
+        ).list_organizations()
+
+        self.assertEqual([row["code"] for row in organizations], ["NEW-01"])
+
+    def test_duplicate_username_is_rejected(self):
+        response = self.register(username="admin")
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("already taken", response.text)
+        self.assertFalse(
+            any(row["code"] == "NEW-01" for row in CsvBackend(self.data_dir).list_organizations())
+        )
+
+    def test_duplicate_organization_code_is_rejected(self):
+        self.assertEqual(self.register().status_code, 303)
+        response = self.register(username="anothermanager", name="Another Relief")
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("already exists", response.text)
+
+    def test_password_confirmation_must_match(self):
+        response = self.register(confirm_password="different123")
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("do not match", response.text)
+
+    def test_short_password_is_rejected(self):
+        response = self.register(password="short", confirm_password="short")
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("at least 8 characters", response.text)
+
+    def test_registration_requires_csrf_token(self):
+        response = self.client.post("/register", data=self.registration_data())
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_registration_is_recorded_in_the_audit_log(self):
+        self.register()
+
+        entries = audit.list_entries(self.data_dir)
+        self.assertEqual(entries[0]["action"], "register")
+        self.assertEqual(entries[0]["username"], "newmanager")
+        self.assertIn("New Relief Trust", entries[0]["details"])
+
+    def test_signed_in_users_are_sent_to_the_dashboard(self):
+        self.login()
+
+        response = self.client.get("/register", follow_redirects=False)
+
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.headers["location"], "/dashboard")
+
+
+class SeedTests(unittest.TestCase):
+    def test_fresh_database_has_exactly_two_accounts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data_dir = pathlib.Path(tmp)
+            settings = Settings(
+                data_dir=data_dir,
+                secret_key="seed-test",
+                default_password=PASSWORD,
+                https_only=False,
+            )
+            with TestClient(create_app(settings)):
+                pass
+
+            users = CsvBackend(data_dir).list_users()
+
+        self.assertEqual(
+            [(row["username"], row["role"]) for row in users],
+            [("admin", "Admin"), ("manager", "Manager")],
+        )
 
 
 class PageCrudTests(WebTestCase):

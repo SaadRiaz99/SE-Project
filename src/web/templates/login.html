@@ -27,6 +27,9 @@
       {% if error %}
         <div class="flash flash-error" role="alert">{{ error }}</div>
       {% endif %}
+      {% if notice %}
+        <div class="flash flash-success" role="status">{{ notice }}</div>
+      {% endif %}
 
       <form method="post" action="/login" class="stack">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -35,7 +38,7 @@
         <label class="form-field">
           <span>Username</span>
           <input name="username" value="{{ username }}" autocomplete="username"
-                 required autofocus placeholder="e.g. saad">
+                 required autofocus placeholder="e.g. admin">
         </label>
 
         <label class="form-field">
@@ -49,9 +52,15 @@
 
       <div class="demo-note">
         <strong>Demo accounts</strong>
-        <p>Sample users (<code>saad</code>, <code>amna</code>, <code>ali</code>,
-           <code>bilal</code>) use the password <code>draie123</code>.</p>
+        <p>Sign in as <code>admin</code> (Administrator) or
+           <code>manager</code> (Manager). Both use the password
+           <code>draie123</code>.</p>
       </div>
+
+      <p class="login-switch">
+        New organization?
+        <a href="/register">Register your organization</a>
+      </p>
     </section>
   </main>
 </body>
