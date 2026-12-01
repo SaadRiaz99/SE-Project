@@ -1,12 +1,19 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 
 {% block content %}
   <section class="panel error-panel">
+    <span class="empty-icon" style="width:58px;height:58px;border-radius:16px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);margin-bottom:14px">
+      {{ icon('alert', 28) }}
+    </span>
     <div class="error-code">{{ status_code }}</div>
     <h2>{{ heading }}</h2>
     <p>{{ message }}</p>
     <div class="form-actions">
-      <a class="btn" href="/dashboard">Back to dashboard</a>
+      <a class="btn btn-primary" href="/dashboard">
+        {{ icon('arrow-left', 15) }} Back to dashboard
+      </a>
+      <a class="btn btn-ghost" href="/inventory">Open inventory</a>
     </div>
   </section>
 {% endblock %}

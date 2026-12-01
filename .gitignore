@@ -20,6 +20,9 @@ Initial_Project_Proposal.md
 *_Prompt.md
 build_srs_docx.py
 
+# Local-only documentation
+docs/UI_GUIDE.md
+
 # Runtime state (generated, not source)
 data/audit_log.csv
 data/auth_state.json

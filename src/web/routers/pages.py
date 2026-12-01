@@ -407,6 +407,12 @@ def dashboard(request: Request):
         row for row in resources
         if row.get("status") in ("Low", "Out of Stock")
     ]
+    recent_allocations = sorted(
+        backend.list_allocations(),
+        key=lambda row: str(row.get("date") or ""),
+        reverse=True,
+    )[:5]
+    regions = backend.list_regions()
     cards = [
         {"key": "resources", "label": "Resources", "tone": "blue"},
         {"key": "regions", "label": "Regions", "tone": "cyan"},
@@ -424,6 +430,8 @@ def dashboard(request: Request):
         summary=summary,
         cards=cards,
         low_stock=low_stock,
+        recent_allocations=recent_allocations,
+        regions=regions,
         **_context_for_page(request, backend=backend, user=user),
     )
 

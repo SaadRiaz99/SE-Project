@@ -1,27 +1,46 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="DRAIE — Disaster Resource Allocator & Inventory Engine">
+  <meta name="theme-color" content="#0a1120">
   <title>{% block title %}{{ page_title }} · DRAIE{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', path='app.css') }}">
   <link rel="icon" href="{{ url_for('static', path='favicon.svg') }}" type="image/svg+xml">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("draie-theme");
+        var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.theme = saved || (dark ? "dark" : "light");
+      } catch (error) {
+        document.documentElement.dataset.theme = "light";
+      }
+    })();
+  </script>
 </head>
 <body>
+  {% from "_icons.html" import icon %}
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
   <div class="layout">
-    <aside class="sidebar">
-      <a class="brand" href="/dashboard">
+    <div class="sidebar-backdrop" data-menu-close aria-hidden="true"></div>
+
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="/dashboard" aria-label="DRAIE dashboard">
         <span class="brand-mark">D</span>
         <span>
           <strong>DRAIE</strong>
-          <small>Resource Management</small>
+          <small>Resource Engine</small>
         </span>
       </a>
 
       {% if current_user %}
         <div class="tenant">
-          <span class="label">ORGANIZATION</span>
+          <span class="label">
+            {{ icon('building', 12) }} Organization
+          </span>
           {% if current_user.role == 'Admin' and organizations|length > 1 %}
             <form method="post" action="/organizations/switch" class="tenant-form">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -41,75 +60,126 @@
           {% endif %}
         </div>
 
+        {% set nav_meta = {
+          'inventory': ('package', 'Inventory'),
+          'regions': ('map', 'Regions'),
+          'allocations': ('swap', 'Allocations'),
+          'users': ('users', 'Users & Roles'),
+          'organizations': ('building', 'Organizations')
+        } %}
         <nav class="nav" aria-label="Main navigation">
+          <span class="nav-label">Overview</span>
           <a class="nav-item {{ 'active' if active_section == 'dashboard' else '' }}"
-             href="/dashboard">
-            <span class="nav-icon">◉</span> Dashboard
+             href="/dashboard" {% if active_section == 'dashboard' %}aria-current="page"{% endif %}>
+            <span class="nav-icon">{{ icon('dashboard', 18) }}</span> Dashboard
           </a>
           {% if current_user.role == 'Admin' %}
             <a class="nav-item {{ 'active' if active_section == 'network' else '' }}"
-               href="/network">
-              <span class="nav-icon">◍</span> Network Command
+               href="/network" {% if active_section == 'network' %}aria-current="page"{% endif %}>
+              <span class="nav-icon">{{ icon('network', 18) }}</span> Network Command
+              <span class="nav-badge">Live</span>
             </a>
           {% endif %}
+
+          <span class="nav-label">Workspace</span>
           {% for section in nav_sections %}
-            {% set item = entities[section] %}
+            {% set meta = nav_meta.get(section, ('package', entities[section].title)) %}
             <a class="nav-item {{ 'active' if active_section == section else '' }}"
-               href="/{{ section }}">
-              <span class="nav-icon">{{ item.icon }}</span> {{ item.title }}
+               href="/{{ section }}" {% if active_section == section %}aria-current="page"{% endif %}>
+              <span class="nav-icon">{{ icon(meta[0], 18) }}</span> {{ meta[1] }}
             </a>
           {% endfor %}
+
+          <span class="nav-label">System</span>
           {% if current_user.role == 'Admin' %}
             <a class="nav-item {{ 'active' if active_section == 'audit' else '' }}"
-               href="/audit">
-              <span class="nav-icon">≡</span> Audit Log
+               href="/audit" {% if active_section == 'audit' %}aria-current="page"{% endif %}>
+              <span class="nav-icon">{{ icon('clipboard', 18) }}</span> Audit Log
             </a>
           {% endif %}
           <a class="nav-item" href="/api/docs" target="_blank" rel="noopener">
-            <span class="nav-icon">↗</span> REST API
+            <span class="nav-icon">{{ icon('code', 18) }}</span> REST API
+            <span class="nav-badge">{{ icon('external', 11) }}</span>
           </a>
         </nav>
       {% endif %}
 
       <div class="sidebar-footer">
-        <span>v{{ settings.version }} · Web</span>
+        <div class="sidebar-footer-row">
+          <button class="theme-toggle" type="button" data-theme-toggle
+                  aria-label="Switch colour theme" aria-pressed="false">
+            <span class="theme-dot">
+              <span data-theme-icon="moon">{{ icon('moon', 13) }}</span>
+              <span data-theme-icon="sun">{{ icon('sun', 13) }}</span>
+            </span>
+            <span data-theme-label>Dark mode</span>
+          </button>
+          <span>v{{ settings.version }}</span>
+        </div>
         {% if current_user %}
           <form method="post" action="/logout">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <button class="btn btn-ghost btn-small" type="submit">Sign out</button>
+            <button class="btn btn-ghost btn-small btn-block" type="submit">
+              {{ icon('logout', 15) }} Sign out
+            </button>
           </form>
         {% endif %}
       </div>
     </aside>
 
-    <main class="main">
+    <main class="main" id="main-content">
       <header class="topbar">
-        <div class="topbar-heading">
-          <h1>{% block page_title %}{{ page_title }}{% endblock %}</h1>
-          <p>{% block page_subtitle %}{{ page_subtitle }}{% endblock %}</p>
-        </div>
-        {% if current_user %}
-          <div class="topbar-user">
-            <span class="avatar">{{ current_user.name[:1]|upper }}</span>
-            <span class="user-meta">
-              <strong>{{ current_user.name }}</strong>
-              <small>{{ current_user.role }} · {{ current_org.code }}</small>
-            </span>
+        <div class="topbar-left">
+          <button class="icon-btn menu-btn" type="button" data-menu-toggle
+                  aria-controls="sidebar" aria-expanded="false" aria-label="Toggle navigation">
+            {{ icon('menu', 20) }}
+          </button>
+          <div class="topbar-heading">
+            <div class="eyebrow">
+              {{ icon('sparkles', 12) }}
+              {% block eyebrow %}{{ current_org.name or 'DRAIE workspace' }}{% endblock %}
+            </div>
+            <h1>{% block page_title %}{{ page_title }}{% endblock %}</h1>
+            <p>{% block page_subtitle %}{{ page_subtitle }}{% endblock %}</p>
           </div>
-        {% endif %}
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-btn" type="button" data-theme-toggle
+                  aria-label="Switch colour theme" aria-pressed="false">
+            <span class="icon-moon">{{ icon('moon', 18) }}</span>
+            <span class="icon-sun">{{ icon('sun', 18) }}</span>
+          </button>
+          {% if current_user %}
+            <div class="topbar-user">
+              <span class="avatar">{{ current_user.name[:1]|upper }}</span>
+              <span class="user-meta">
+                <strong>{{ current_user.name }}</strong>
+                <small>{{ current_user.role }} · {{ current_org.code }}</small>
+              </span>
+            </div>
+          {% endif %}
+        </div>
       </header>
 
       {% if flash %}
-        <div class="flash flash-{{ flash.category }}" role="status">{{ flash.message }}</div>
+        <div class="flash flash-{{ flash.category }}" role="status" data-autohide>
+          <span class="flash-text">{{ flash.message }}</span>
+          <button class="flash-close" type="button" data-dismiss aria-label="Dismiss message">
+            {{ icon('x', 14) }}
+          </button>
+        </div>
       {% endif %}
 
       {% block content %}{% endblock %}
 
       <footer class="app-footer">
-        DRAIE — Disaster Resource Allocator &amp; Inventory Engine ·
-        FastAPI web edition
+        <span>DRAIE — Disaster Resource Allocator &amp; Inventory Engine</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span>FastAPI web edition · v{{ settings.version }}</span>
       </footer>
     </main>
   </div>
+
+  <script src="{{ url_for('static', path='app.js') }}" defer></script>
 </body>
 </html>

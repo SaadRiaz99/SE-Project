@@ -1,20 +1,35 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
+
+{% set section_icons = {
+  'inventory': 'package',
+  'regions': 'map',
+  'allocations': 'swap',
+  'users': 'users',
+  'organizations': 'building'
+} %}
+{% set status_values = rows | selectattr('status') | map(attribute='status') | unique | list %}
 
 {% block content %}
   <form class="toolbar" method="get" action="/{{ entity.section }}">
     <div class="search-box">
-      <input type="search" name="q" value="{{ query }}"
-             placeholder="Search {{ entity.entity }}s…" aria-label="Search">
+      <div class="search-field">
+        {{ icon('search', 17) }}
+        <input type="search" name="q" value="{{ query }}"
+               placeholder="Search {{ entity.entity }}s…" aria-label="Search {{ entity.entity }}s">
+      </div>
       <button class="btn" type="submit">Search</button>
       {% if query %}<a class="btn btn-ghost" href="/{{ entity.section }}">Clear</a>{% endif %}
     </div>
     <div class="toolbar-actions">
       {% if can_export %}
-        <a class="btn" href="/exports/{{ entity.export }}">Export CSV</a>
+        <a class="btn" href="/exports/{{ entity.export }}">
+          {{ icon('download', 15) }} Export CSV
+        </a>
       {% endif %}
       {% if can_create %}
         <a class="btn btn-primary" href="/{{ entity.section }}/new">
-          + New {{ entity.entity|capitalize }}
+          {{ icon('plus', 15) }} New {{ entity.entity|capitalize }}
         </a>
       {% endif %}
     </div>
@@ -23,16 +38,30 @@
   <section class="panel">
     <div class="panel-heading">
       <div>
-        <h2>{{ rows|length }} {{ entity.entity }}{{ '' if rows|length == 1 else 's' }}</h2>
+        <h2>{{ icon(section_icons.get(entity.section, 'layers'), 17) }} {{ entity.title }}</h2>
         {% if query %}
-          <p class="muted">Matching “{{ query }}”.</p>
+          <p class="muted">Showing matches for “{{ query }}”.</p>
+        {% else %}
+          <p class="muted">{{ rows|length }} {{ entity.entity }}{{ '' if rows|length == 1 else 's' }} in this organization.</p>
+        {% endif %}
+      </div>
+      <div class="panel-heading-actions">
+        {% if status_values %}
+          <div class="chip-row" data-table-filter aria-label="Filter by status">
+            <button class="chip is-active" type="button" data-filter="all">
+              All <span class="chip-count">{{ rows|length }}</span>
+            </button>
+            {% for status in status_values %}
+              <button class="chip" type="button" data-filter="{{ status }}">{{ status }}</button>
+            {% endfor %}
+          </div>
         {% endif %}
       </div>
     </div>
 
     {% if rows %}
       <div class="table-wrap">
-        <table class="data-table">
+        <table class="data-table stackable">
           <thead>
             <tr>
               {% for column in entity.columns %}
@@ -46,32 +75,43 @@
           <tbody>
             {% for row in rows %}
               {% set status_text = row.get('status', '') %}
-              <tr class="{{ 'row-out' if status_text in ('Out of Stock', 'Cancelled', 'Inactive') else ('row-low' if status_text in ('Low', 'Pending', 'In Transit') else '') }}">
+              <tr class="{{ 'row-out' if status_text in ('Out of Stock', 'Cancelled', 'Inactive') else ('row-low' if status_text in ('Low', 'Pending', 'In Transit') else '') }}"
+                  data-status="{{ status_text }}">
                 {% for column in entity.columns %}
-                  <td class="{{ column.align }}">
+                  <td class="{{ column.align }}" data-label="{{ column.label }}">
                     {% if column.key in ('status', 'risk_level', 'priority') %}
                       <span class="badge badge-{{ (row.get(column.key) or '')|tone }}">
                         {{ row.get(column.key) or '—' }}
                       </span>
                     {% elif column.key == 'name' %}
                       <strong>{{ row.get(column.key) or '—' }}</strong>
+                    {% elif column.key == 'id' %}
+                      <span class="mono muted">#{{ row.get(column.key) }}</span>
+                    {% elif column.key == 'quantity' %}
+                      <span class="mono">{{ row.get(column.key) if row.get(column.key) not in (None, '') else '—' }}</span>
                     {% else %}
                       {{ row.get(column.key) if row.get(column.key) not in (None, '') else '—' }}
                     {% endif %}
                   </td>
                 {% endfor %}
                 {% if can_edit or can_delete %}
-                  <td class="actions-col">
+                  <td class="actions-col" data-label="Actions">
                     <div class="row-actions">
                       {% if can_edit %}
-                        <a class="btn btn-small" href="/{{ entity.section }}/{{ row.id }}/edit">Edit</a>
+                        <a class="btn btn-small btn-icon" href="/{{ entity.section }}/{{ row.id }}/edit"
+                           title="Edit {{ entity.entity }}" aria-label="Edit {{ entity.entity }} {{ row.get('name') or row.id }}">
+                          {{ icon('edit', 14) }}
+                        </a>
                       {% endif %}
                       {% if can_delete %}
                         <form method="post"
                               action="/{{ entity.section }}/{{ row.id }}/delete"
                               onsubmit="return confirm('Delete this {{ entity.entity }}? This cannot be undone.');">
                           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                          <button class="btn btn-small btn-danger" type="submit">Delete</button>
+                          <button class="btn btn-small btn-icon btn-danger" type="submit"
+                                  title="Delete {{ entity.entity }}" aria-label="Delete {{ entity.entity }} {{ row.get('name') or row.id }}">
+                            {{ icon('trash', 14) }}
+                          </button>
                         </form>
                       {% endif %}
                     </div>
@@ -84,8 +124,20 @@
       </div>
     {% else %}
       <div class="empty-state">
-        <strong>No {{ entity.entity }}s found.</strong>
-        <span>Try a different search or create a new record.</span>
+        <span class="empty-icon">{{ icon('search' if query else section_icons.get(entity.section, 'layers'), 26) }}</span>
+        {% if query %}
+          <strong>No matches for “{{ query }}”.</strong>
+          <span>Try a different search term or clear the filter.</span>
+          <a class="btn btn-small" href="/{{ entity.section }}">Clear search</a>
+        {% else %}
+          <strong>No {{ entity.entity }}s found.</strong>
+          <span>Create your first {{ entity.entity }} to get started.</span>
+          {% if can_create %}
+            <a class="btn btn-small btn-primary" href="/{{ entity.section }}/new">
+              {{ icon('plus', 14) }} New {{ entity.entity|capitalize }}
+            </a>
+          {% endif %}
+        {% endif %}
       </div>
     {% endif %}
   </section>

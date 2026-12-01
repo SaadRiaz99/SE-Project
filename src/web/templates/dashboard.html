@@ -1,55 +1,231 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
+
+{% set card_icons = {
+  'resources': 'package',
+  'regions': 'map',
+  'allocations': 'swap',
+  'users': 'users',
+  'low_stock': 'alert',
+  'organizations': 'building'
+} %}
+{% set total_resources = summary.get('resources', 0) or 0 %}
+{% set low_count = summary.get('low_stock', 0) or 0 %}
+{% set out_count = low_stock | selectattr('status', 'equalto', 'Out of Stock') | list | length %}
+{% set low_only = low_count - out_count %}
+{% set healthy = total_resources - low_count %}
+{% set healthy_pct = (healthy / total_resources * 100) if total_resources else 100.0 %}
+{% set low_pct = (low_only / total_resources * 100) if total_resources else 0.0 %}
+{% set out_pct = (out_count / total_resources * 100) if total_resources else 0.0 %}
+{% set mid_pct = healthy_pct + low_pct %}
 
 {% block content %}
-  {% if current_user and current_user.role == 'Admin' %}
-    <div class="toolbar">
-      <span class="muted">See every organization's inventory in one live view.</span>
-      <div class="toolbar-actions">
-        <a class="btn btn-primary" href="/network">Open Network Command Centre</a>
+  <section class="hero">
+    <div class="hero-copy">
+      <span class="hero-eyebrow">{{ icon('activity', 13) }} Operations overview</span>
+      <h2>Welcome back, {{ current_user.name.split(' ')[0] }}.</h2>
+      <p>
+        Your relief network has {{ summary.get('resources', 0) }} tracked resource{{ '' if summary.get('resources', 0) == 1 else 's' }}
+        across {{ summary.get('regions', 0) }} region{{ '' if summary.get('regions', 0) == 1 else 's' }}.
+        {% if low_count %}
+          {{ low_count }} item{{ '' if low_count == 1 else 's' }} need restocking.
+        {% else %}
+          Every item is above its reorder level.
+        {% endif %}
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-light" href="/inventory">
+          {{ icon('package', 16) }} Open inventory
+        </a>
+        {% if current_user.role in ('Admin', 'Manager', 'Coordinator') %}
+          <a class="btn btn-outline-light" href="/allocations/new">
+            {{ icon('truck', 16) }} Dispatch stock
+          </a>
+        {% endif %}
+        {% if current_user.role == 'Admin' %}
+          <a class="btn btn-outline-light" href="/network">
+            {{ icon('network', 16) }} Network Command
+          </a>
+        {% endif %}
       </div>
     </div>
-  {% endif %}
+    <div class="hero-visual" aria-label="Stock health summary">
+      <span class="online-dot" aria-hidden="true"></span>
+      <span class="hero-visual-value">{{ '%.0f'|format(healthy_pct) }}%</span>
+      <span class="hero-visual-label">Stock health</span>
+      <span class="hero-visual-sub">{{ healthy }} of {{ total_resources }} healthy</span>
+    </div>
+  </section>
 
-  <section class="cards">
+  <section class="cards" aria-label="Key numbers">
     {% for card in cards %}
-      <article class="stat-card stat-{{ card.tone }}">
-        <span class="stat-value">{{ summary.get(card.key, 0) }}</span>
-        <span class="stat-label">{{ card.label }}</span>
+      <article class="stat-card stat-{{ card.tone }}" style="--delay: {{ loop.index0 * 45 }}ms">
+        <span class="stat-icon">{{ icon(card_icons.get(card.key, 'package'), 20) }}</span>
+        <div>
+          <span class="stat-value" data-count="{{ summary.get(card.key, 0) }}">{{ summary.get(card.key, 0) }}</span>
+          <span class="stat-label">{{ card.label }}</span>
+        </div>
       </article>
     {% endfor %}
   </section>
 
+  <div class="split-grid">
+    <section class="panel">
+      <div class="panel-heading">
+        <div>
+          <h2>{{ icon('chart', 17) }} Stock health</h2>
+          <p class="muted">How the inventory is spread across stock states.</p>
+        </div>
+        <a class="btn btn-small" href="/inventory">View inventory</a>
+      </div>
+      <div class="health-grid">
+        <div class="health-ring"
+             style="background: conic-gradient(#10b981 0 {{ '%.1f'|format(healthy_pct) }}%, #f59e0b {{ '%.1f'|format(healthy_pct) }}% {{ '%.1f'|format(mid_pct) }}%, #ef4444 {{ '%.1f'|format(mid_pct) }}% 100%);"
+             role="img" aria-label="Stock health {{ '%.0f'|format(healthy_pct) }} percent">
+          <div class="health-ring-core">
+            <strong>{{ '%.0f'|format(healthy_pct) }}%</strong>
+            <span>Healthy</span>
+          </div>
+        </div>
+        <div class="health-legend">
+          <div class="health-legend-item">
+            <span class="swatch ok"></span>
+            <span>In stock</span>
+            <strong>{{ healthy }}</strong>
+          </div>
+          <div class="health-legend-item">
+            <span class="swatch low"></span>
+            <span>Low stock</span>
+            <strong>{{ low_only }}</strong>
+          </div>
+          <div class="health-legend-item">
+            <span class="swatch out"></span>
+            <span>Out of stock</span>
+            <strong>{{ out_count }}</strong>
+          </div>
+          <div class="health-legend-item muted">
+            <span class="swatch" style="background: var(--border-strong)"></span>
+            <span>Total tracked</span>
+            <strong>{{ total_resources }}</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-heading">
+        <div>
+          <h2>{{ icon('sparkles', 17) }} Quick actions</h2>
+          <p class="muted">Jump straight to the task you need.</p>
+        </div>
+      </div>
+      <div class="quick-actions">
+        {% if current_user.role in ('Admin', 'Manager', 'Coordinator') %}
+          <a class="quick-action" href="/inventory/new">
+            <span class="qa-icon">{{ icon('plus', 18) }}</span>
+            <span>
+              <span class="qa-title">Add resource</span>
+              <span class="qa-sub">New stock item</span>
+            </span>
+            <span class="qa-arrow">{{ icon('arrow-right', 15) }}</span>
+          </a>
+          <a class="quick-action" href="/allocations/new">
+            <span class="qa-icon">{{ icon('truck', 18) }}</span>
+            <span>
+              <span class="qa-title">Dispatch stock</span>
+              <span class="qa-sub">Create an allocation</span>
+            </span>
+            <span class="qa-arrow">{{ icon('arrow-right', 15) }}</span>
+          </a>
+        {% endif %}
+        {% if current_user.role in ('Admin', 'Manager') %}
+          <a class="quick-action" href="/regions/new">
+            <span class="qa-icon">{{ icon('map', 18) }}</span>
+            <span>
+              <span class="qa-title">Add region</span>
+              <span class="qa-sub">Grow your coverage</span>
+            </span>
+            <span class="qa-arrow">{{ icon('arrow-right', 15) }}</span>
+          </a>
+        {% endif %}
+        {% if current_user.role == 'Admin' %}
+          <a class="quick-action" href="/users/new">
+            <span class="qa-icon">{{ icon('users', 18) }}</span>
+            <span>
+              <span class="qa-title">Manage users</span>
+              <span class="qa-sub">Roles and access</span>
+            </span>
+            <span class="qa-arrow">{{ icon('arrow-right', 15) }}</span>
+          </a>
+          <a class="quick-action" href="/audit">
+            <span class="qa-icon">{{ icon('clipboard', 18) }}</span>
+            <span>
+              <span class="qa-title">Audit log</span>
+              <span class="qa-sub">Review activity</span>
+            </span>
+            <span class="qa-arrow">{{ icon('arrow-right', 15) }}</span>
+          </a>
+          <a class="quick-action" href="/organizations">
+            <span class="qa-icon">{{ icon('building', 18) }}</span>
+            <span>
+              <span class="qa-title">Organizations</span>
+              <span class="qa-sub">Tenant register</span>
+            </span>
+            <span class="qa-arrow">{{ icon('arrow-right', 15) }}</span>
+          </a>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
   <section class="panel">
     <div class="panel-heading">
       <div>
-        <h2>Low Stock Resources</h2>
+        <h2>{{ icon('alert', 17) }} Low Stock Resources</h2>
         <p class="muted">Items at or below their reorder level, plus out-of-stock rows.</p>
       </div>
-      <a class="btn btn-small" href="/inventory">Open inventory</a>
+      <div class="panel-heading-actions">
+        <span class="badge badge-{{ 'out-of-stock' if out_count else ('low' if low_count else 'in-stock') }}">
+          {{ low_count }} need attention
+        </span>
+        <a class="btn btn-small" href="/inventory">Open inventory</a>
+      </div>
     </div>
 
     {% if low_stock %}
       <div class="table-wrap">
-        <table class="data-table">
+        <table class="data-table stackable">
           <thead>
             <tr>
               <th>Name</th>
               <th>Category</th>
-              <th class="right">Quantity</th>
-              <th class="right">Reorder</th>
+              <th>Stock level</th>
               <th>Region</th>
               <th>Status</th>
             </tr>
           </thead>
           <tbody>
             {% for row in low_stock %}
-              <tr class="{{ 'row-out' if row.status == 'Out of Stock' else 'row-low' }}">
-                <td><strong>{{ row.name }}</strong></td>
-                <td>{{ row.category }}</td>
-                <td class="right">{{ row.quantity }}</td>
-                <td class="right">{{ row.reorder_level }}</td>
-                <td>{{ row.region or '—' }}</td>
-                <td><span class="badge badge-{{ row.status|tone }}">{{ row.status }}</span></td>
+              {% set quantity = row.quantity|int %}
+              {% set reorder = row.reorder_level|int %}
+              {% set ratio = (quantity / reorder * 100) if reorder > 0 else (100 if quantity > 0 else 0) %}
+              {% set ratio = 100 if ratio > 100 else ratio %}
+              <tr class="{{ 'row-out' if row.status == 'Out of Stock' else 'row-low' }}"
+                  data-status="{{ row.status }}">
+                <td data-label="Name"><strong>{{ row.name }}</strong></td>
+                <td data-label="Category">{{ row.category }}</td>
+                <td data-label="Stock level">
+                  <div style="display:flex;align-items:center;gap:10px;min-width:140px">
+                    <span class="meter {{ 'meter-out' if row.status == 'Out of Stock' else 'meter-low' }}">
+                      <span style="width: {{ '%.0f'|format(ratio) }}%"></span>
+                    </span>
+                    <small class="muted mono">{{ quantity }}/{{ reorder }}</small>
+                  </div>
+                </td>
+                <td data-label="Region">{{ row.region or '—' }}</td>
+                <td data-label="Status">
+                  <span class="badge badge-{{ row.status|tone }}">{{ row.status }}</span>
+                </td>
               </tr>
             {% endfor %}
           </tbody>
@@ -57,9 +233,89 @@
       </div>
     {% else %}
       <div class="empty-state">
+        <span class="empty-icon">{{ icon('check-circle', 26) }}</span>
         <strong>Everything is stocked.</strong>
         <span>No resource is currently at or below its reorder level.</span>
+        <a class="btn btn-small" href="/inventory">Review inventory</a>
       </div>
     {% endif %}
   </section>
+
+  <div class="dashboard-grid">
+    <section class="panel">
+      <div class="panel-heading">
+        <div>
+          <h2>{{ icon('truck', 17) }} Recent allocations</h2>
+          <p class="muted">The latest dispatches in this organization.</p>
+        </div>
+        <a class="btn btn-small" href="/allocations">View all</a>
+      </div>
+      {% if recent_allocations %}
+        <div class="feed">
+          {% for allocation in recent_allocations %}
+            <div class="feed-item">
+              <span class="feed-icon">{{ icon('swap', 17) }}</span>
+              <div class="feed-body">
+                <div class="feed-title">{{ allocation.resource }}</div>
+                <div class="feed-meta">
+                  {{ icon('pin', 12) }} {{ allocation.region }}
+                  <span aria-hidden="true">·</span>
+                  {{ icon('calendar', 12) }} {{ allocation.date }}
+                </div>
+              </div>
+              <div class="feed-right">
+                <span class="qty">{{ allocation.quantity }}</span>
+                <span class="badge badge-{{ allocation.status|tone }}">{{ allocation.status }}</span>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <span class="empty-icon">{{ icon('truck', 26) }}</span>
+          <strong>No allocations yet.</strong>
+          <span>Dispatch stock to a region and it will appear here.</span>
+          {% if current_user.role in ('Admin', 'Manager', 'Coordinator') %}
+            <a class="btn btn-small btn-primary" href="/allocations/new">Create allocation</a>
+          {% endif %}
+        </div>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-heading">
+        <div>
+          <h2>{{ icon('map', 17) }} Regions</h2>
+          <p class="muted">Risk profile across your coverage area.</p>
+        </div>
+        <a class="btn btn-small" href="/regions">Open</a>
+      </div>
+      {% if regions %}
+        <div class="region-list">
+          {% for region in regions[:5] %}
+            <div class="region-item">
+              <span class="region-dot {{ (region.risk_level or 'low')|lower }}"></span>
+              <div class="region-body">
+                <div class="region-name">{{ region.name }}</div>
+                <div class="region-sub">
+                  {{ region.district or 'No district' }}
+                  {% if region.population %} · {{ region.population }} people{% endif %}
+                </div>
+              </div>
+              <span class="badge badge-{{ (region.risk_level or 'low')|tone }}">{{ region.risk_level or 'Low' }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <span class="empty-icon">{{ icon('map', 26) }}</span>
+          <strong>No regions yet.</strong>
+          <span>Add a region to start tracking need and coverage.</span>
+          {% if current_user.role in ('Admin', 'Manager') %}
+            <a class="btn btn-small btn-primary" href="/regions/new">Add region</a>
+          {% endif %}
+        </div>
+      {% endif %}
+    </section>
+  </div>
 {% endblock %}

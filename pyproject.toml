@@ -1,6 +1,6 @@
 [project]
 name = "softwarre"
-version = "2.0.0"
+version = "2.1.0"
 description = "DRAIE - Disaster Resource Allocator & Inventory Engine (FastAPI web edition)"
 readme = "README.md"
 authors = [

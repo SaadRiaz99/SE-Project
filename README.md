@@ -4,10 +4,10 @@ A multi-tenant web application for tracking disaster-relief resources, the
 regions you serve, the allocations you dispatch, and the people who manage
 them.
 
-Version **2.0.0** replaces the original tkinter desktop interface with a
-[FastAPI](https://fastapi.tiangolo.com/) web application. The domain model,
-business rules, role-based access control and CSV storage from the earlier
-releases are unchanged - only the presentation layer is new.
+Version **2.1.0** pairs the original multi-tenant engine with a modern,
+responsive interface. The domain model, business rules, role-based access
+control and CSV storage from the earlier releases are unchanged - the
+presentation layer has been refreshed end to end.
 
 - Server-rendered screens with Jinja2 (no JavaScript build step).
 - A documented JSON API at `/api/v1` (OpenAPI/Swagger at `/api/docs`).
@@ -90,6 +90,7 @@ scoring, access control and the live snapshot stream.
 
 ```
 data/                    CSV tables (the whole database)
+docs/                    UI guide and generated diagrams
 src/
   models/                Domain objects + validation
   data_access/           CSV reading/writing
@@ -106,8 +107,8 @@ src/
     routers/
       pages.py           Server-rendered HTML routes
       api.py             /api/v1 JSON API
-    templates/           Jinja2 templates
-    static/              CSS and icons
+    templates/           Jinja2 templates and inline icon macro
+    static/              CSS design system, app.js and icons
   presentation/
     backend.py           Compatibility shim re-exporting src.web.backend
 tests/                   unittest test suite
@@ -128,6 +129,34 @@ can never disagree about permissions or validation.
   references, valid dates, permissions, tenant isolation and stock movements.
 - `src/web` - authentication, session handling, the HTML screens, the JSON API
   and the audit log.
+
+## Interface highlights
+
+The 2.1.0 interface is built on a small, dependency-free design system in
+`src/web/static/`.
+
+- **Light and dark themes** - colour tokens on `:root`, a one-click toggle in
+  the top bar and sidebar, remembered in `localStorage` and applied before the
+  first paint so there is no flash.
+- **Responsive by default** - the sidebar becomes an off-canvas drawer under
+  900px, stat grids reflow, and data tables collapse into labelled cards on
+  phones.
+- **Custom SVG icon set** - inline icons (`templates/_icons.html`), so there
+  are no icon-font or CDN dependencies.
+- **Richer dashboard** - greeting hero, animated counters, a stock-health ring,
+  quick actions, recent dispatches and a region-risk list.
+- **Faster data triage** - search fields, status/action filter chips,
+  stock-level meters and need-score bars.
+- **Thoughtful auth screens** - split layout, password reveal, a live password
+  strength meter and one-click demo account fill.
+- **Accessible** - skip link, focus rings, `aria-current`, labelled controls,
+  `prefers-reduced-motion` support and keyboard-friendly menus.
+- **Live network view** - reconnecting indicator, manual refresh and streaming
+  tables that keep the same visual language.
+
+No asset pipeline is required: `app.css` and `app.js` are served directly by
+FastAPI. The design tokens, component catalogue, accessibility checklist and
+extension rules are documented in [`docs/UI_GUIDE.md`](docs/UI_GUIDE.md).
 
 ## Web interface
 

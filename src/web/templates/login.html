@@ -1,34 +1,102 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Sign in to DRAIE — Disaster Resource Allocator & Inventory Engine">
+  <meta name="theme-color" content="#0a1120">
   <title>Sign in · DRAIE</title>
   <link rel="stylesheet" href="{{ url_for('static', path='app.css') }}">
   <link rel="icon" href="{{ url_for('static', path='favicon.svg') }}" type="image/svg+xml">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("draie-theme");
+        var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.theme = saved || (dark ? "dark" : "light");
+      } catch (error) {
+        document.documentElement.dataset.theme = "light";
+      }
+    })();
+  </script>
 </head>
-<body class="login-body">
-  <main class="login-shell">
-    <section class="login-brand">
-      <span class="brand-mark brand-mark-large">D</span>
-      <h1>DRAIE</h1>
-      <p>Disaster Resource Allocator &amp; Inventory Engine</p>
-      <ul>
-        <li>Coordinate relief inventory across regions</li>
-        <li>Dispatch allocations and track delivery</li>
-        <li>Isolate every organization's data</li>
+<body class="auth-body">
+  {% from "_icons.html" import icon %}
+  <div class="auth-aurora" aria-hidden="true"></div>
+
+  <button class="icon-btn auth-theme" type="button" data-theme-toggle
+          aria-label="Switch colour theme" aria-pressed="false">
+    <span class="icon-moon">{{ icon('moon', 18) }}</span>
+    <span class="icon-sun">{{ icon('sun', 18) }}</span>
+  </button>
+
+  <main class="auth-shell">
+    <section class="auth-hero">
+      <a class="brand" href="/login" aria-label="DRAIE home">
+        <span class="brand-mark">D</span>
+        <span>
+          <strong>DRAIE</strong>
+          <small>Disaster Resource Allocator</small>
+        </span>
+      </a>
+
+      <div>
+        <span class="auth-pill">{{ icon('shield', 12) }} Multi-tenant relief platform</span>
+        <h1>Coordinate relief.<br>Never run dry.</h1>
+        <p class="auth-tagline">
+          A single, live picture of inventory, regions and dispatches for every
+          organization in your relief network.
+        </p>
+      </div>
+
+      <ul class="auth-features">
+        <li class="auth-feature">
+          <span class="auth-feature-icon">{{ icon('package', 16) }}</span>
+          <span>
+            <strong>Inventory that stays honest</strong>
+            <span>Status is derived from stock and reorder levels.</span>
+          </span>
+        </li>
+        <li class="auth-feature">
+          <span class="auth-feature-icon">{{ icon('network', 16) }}</span>
+          <span>
+            <strong>One live network view</strong>
+            <span>Rank regional need across every organization.</span>
+          </span>
+        </li>
+        <li class="auth-feature">
+          <span class="auth-feature-icon">{{ icon('clipboard', 16) }}</span>
+          <span>
+            <strong>Audit-ready by default</strong>
+            <span>Every sign-in and record change is logged.</span>
+          </span>
+        </li>
       </ul>
+
+      <div class="auth-hero-footer">
+        <span class="auth-pill">{{ icon('lock', 11) }} PBKDF2</span>
+        <span class="auth-pill">{{ icon('shield', 11) }} CSRF protected</span>
+        <span class="auth-pill">{{ icon('activity', 11) }} Live updates</span>
+      </div>
     </section>
 
-    <section class="login-card">
-      <h2>Sign in</h2>
-      <p class="muted">Use your DRAIE account to continue.</p>
+    <section class="auth-card">
+      <div class="auth-card-head">
+        <h2>Sign in</h2>
+        <p>Welcome back. Use your DRAIE account to continue.</p>
+      </div>
 
       {% if error %}
-        <div class="flash flash-error" role="alert">{{ error }}</div>
+        <div class="flash flash-error" role="alert">
+          {{ icon('alert', 15) }}
+          <span class="flash-text">{{ error }}</span>
+        </div>
       {% endif %}
       {% if notice %}
-        <div class="flash flash-success" role="status">{{ notice }}</div>
+        <div class="flash flash-success" role="status">
+          {{ icon('check-circle', 15) }}
+          <span class="flash-text">{{ notice }}</span>
+        </div>
       {% endif %}
 
       <form method="post" action="/login" class="stack">
@@ -36,32 +104,59 @@
         <input type="hidden" name="next" value="{{ next_url }}">
 
         <label class="form-field">
-          <span>Username</span>
+          <span class="field-label">Username</span>
           <input name="username" value="{{ username }}" autocomplete="username"
                  required autofocus placeholder="e.g. admin">
         </label>
 
         <label class="form-field">
-          <span>Password</span>
-          <input name="password" type="password" autocomplete="current-password"
-                 required placeholder="Your password">
+          <span class="field-label">Password</span>
+          <div class="input-wrap has-toggle">
+            <input name="password" type="password" autocomplete="current-password"
+                   required placeholder="Your password">
+            <button class="password-toggle" type="button" data-toggle-password
+                    aria-label="Show password">
+              <span data-eye="open">{{ icon('eye', 16) }}</span>
+              <span data-eye="closed" hidden>{{ icon('eye-off', 16) }}</span>
+            </button>
+          </div>
         </label>
 
-        <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+        <button class="btn btn-primary btn-block" type="submit">
+          {{ icon('arrow-right', 15) }} Sign in
+        </button>
       </form>
 
-      <div class="demo-note">
-        <strong>Demo accounts</strong>
-        <p>Sign in as <code>admin</code> (Administrator) or
-           <code>manager</code> (Manager). Both use the password
-           <code>draie123</code>.</p>
+      <div class="auth-demo">
+        <strong>{{ icon('key', 12) }} Demo accounts</strong>
+        <div class="auth-demo-grid">
+          <button class="demo-chip" type="button"
+                  data-fill-user="admin" data-fill-password="{{ settings.default_password }}">
+            <span class="demo-avatar">A</span>
+            <span>
+              <strong>Administrator</strong>
+              <small>admin · full network</small>
+            </span>
+          </button>
+          <button class="demo-chip" type="button"
+                  data-fill-user="manager" data-fill-password="{{ settings.default_password }}">
+            <span class="demo-avatar">M</span>
+            <span>
+              <strong>Manager</strong>
+              <small>manager · own organization</small>
+            </span>
+          </button>
+        </div>
+        <p style="margin-top:8px">Click an account to fill the form. Both use
+          <code>{{ settings.default_password }}</code>.</p>
       </div>
 
-      <p class="login-switch">
-        New organization?
-        <a href="/register">Register your organization</a>
+      <p class="auth-switch">
+        New organization? <a href="/register">Register your organization</a>
       </p>
     </section>
   </main>
+
+  <script src="{{ url_for('static', path='app.js') }}" defer></script>
 </body>
 </html>

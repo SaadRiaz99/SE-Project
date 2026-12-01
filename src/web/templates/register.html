@@ -1,63 +1,129 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Register your organization on DRAIE">
+  <meta name="theme-color" content="#0a1120">
   <title>Register organization · DRAIE</title>
   <link rel="stylesheet" href="{{ url_for('static', path='app.css') }}">
   <link rel="icon" href="{{ url_for('static', path='favicon.svg') }}" type="image/svg+xml">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("draie-theme");
+        var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.theme = saved || (dark ? "dark" : "light");
+      } catch (error) {
+        document.documentElement.dataset.theme = "light";
+      }
+    })();
+  </script>
 </head>
-<body class="login-body">
-  <main class="login-shell login-shell-wide">
-    <section class="login-brand">
-      <span class="brand-mark brand-mark-large">D</span>
-      <h1>DRAIE</h1>
-      <p>Disaster Resource Allocator &amp; Inventory Engine</p>
-      <ul>
-        <li>One platform for every relief organization</li>
-        <li>Track inventory and regional need in real time</li>
-        <li>Each organization's data stays isolated</li>
+<body class="auth-body">
+  {% from "_icons.html" import icon %}
+  <div class="auth-aurora" aria-hidden="true"></div>
+
+  <a class="auth-back" href="/login">{{ icon('arrow-left', 14) }} Back to sign in</a>
+  <button class="icon-btn auth-theme" type="button" data-theme-toggle
+          aria-label="Switch colour theme" aria-pressed="false">
+    <span class="icon-moon">{{ icon('moon', 18) }}</span>
+    <span class="icon-sun">{{ icon('sun', 18) }}</span>
+  </button>
+
+  <main class="auth-shell auth-shell-wide">
+    <section class="auth-hero">
+      <a class="brand" href="/login" aria-label="DRAIE home">
+        <span class="brand-mark">D</span>
+        <span>
+          <strong>DRAIE</strong>
+          <small>Disaster Resource Allocator</small>
+        </span>
+      </a>
+
+      <div>
+        <span class="auth-pill">{{ icon('building', 12) }} New workspace</span>
+        <h1>Give your relief<br>team a command centre.</h1>
+        <p class="auth-tagline">
+          Register your organization and get a private, isolated workspace with
+          inventory, regions, allocations and your first manager account.
+        </p>
+      </div>
+
+      <ul class="auth-features">
+        <li class="auth-feature">
+          <span class="auth-feature-icon">{{ icon('shield', 16) }}</span>
+          <span>
+            <strong>Your data stays yours</strong>
+            <span>Every tenant is fully isolated from the others.</span>
+          </span>
+        </li>
+        <li class="auth-feature">
+          <span class="auth-feature-icon">{{ icon('network', 16) }}</span>
+          <span>
+            <strong>Part of a bigger network</strong>
+            <span>Admins can aggregate need across all organizations.</span>
+          </span>
+        </li>
+        <li class="auth-feature">
+          <span class="auth-feature-icon">{{ icon('sparkles', 16) }}</span>
+          <span>
+            <strong>Ready in minutes</strong>
+            <span>No setup cost. Sign in as Manager straight away.</span>
+          </span>
+        </li>
       </ul>
+
+      <div class="auth-hero-footer">
+        <span class="auth-pill">{{ icon('building', 11) }} Multi-tenant</span>
+        <span class="auth-pill">{{ icon('lock', 11) }} Secure by design</span>
+        <span class="auth-pill">{{ icon('activity', 11) }} Real-time</span>
+      </div>
     </section>
 
-    <section class="login-card">
-      <h2>Register your organization</h2>
-      <p class="muted">
-        Create a workspace for your relief organization. The first account is
-        its <strong>Manager</strong>; you can sign in as soon as registration
-        finishes.
-      </p>
+    <section class="auth-card">
+      <div class="auth-card-head">
+        <h2>Register your organization</h2>
+        <p>
+          Create a workspace for your relief organization. The first account is
+          its <strong>Manager</strong>; you can sign in as soon as registration finishes.
+        </p>
+      </div>
 
       {% if error %}
-        <div class="flash flash-error" role="alert">{{ error }}</div>
+        <div class="flash flash-error" role="alert">
+          {{ icon('alert', 15) }}
+          <span class="flash-text">{{ error }}</span>
+        </div>
       {% endif %}
 
       <form method="post" action="/register" class="stack">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
+        <p class="signup-heading">{{ icon('building', 13) }} Organization</p>
         <div class="signup-grid">
           <label class="form-field">
-            <span>Organization name</span>
+            <span class="field-label">Organization name <span class="required">*</span></span>
             <input name="name" value="{{ values.get('name', '') }}"
                    required autofocus maxlength="80" placeholder="e.g. Hope Relief Trust">
           </label>
 
           <label class="form-field">
-            <span>Organization code</span>
+            <span class="field-label">Organization code <span class="required">*</span></span>
             <input name="code" value="{{ values.get('code', '') }}"
                    required maxlength="12" placeholder="e.g. HOPE-01"
                    pattern="[A-Za-z0-9-]{2,12}">
-            <small class="help">2–12 letters, digits or hyphens. Used to identify the tenant.</small>
+            <small class="help">2–12 letters, digits or hyphens. Identifies the tenant.</small>
           </label>
 
           <label class="form-field">
-            <span>Contact email or phone <span class="muted">(optional)</span></span>
+            <span class="field-label">Contact email or phone <span class="muted" style="font-weight:500;font-size:11px">Optional</span></span>
             <input name="contact" value="{{ values.get('contact', '') }}"
                    maxlength="120" placeholder="relief@example.org">
           </label>
 
           <label class="form-field">
-            <span>Plan</span>
+            <span class="field-label">Plan</span>
             <select name="plan">
               {% for plan in plans %}
                 <option value="{{ plan }}" {{ 'selected' if values.get('plan', 'Standard') == plan else '' }}>
@@ -68,19 +134,18 @@
           </label>
         </div>
 
-        <hr class="signup-divider">
+        <hr class="auth-divider">
 
-        <p class="signup-heading">Manager account</p>
-
+        <p class="signup-heading">{{ icon('user', 13) }} Manager account</p>
         <div class="signup-grid">
           <label class="form-field">
-            <span>Full name</span>
+            <span class="field-label">Full name <span class="required">*</span></span>
             <input name="manager_name" value="{{ values.get('manager_name', '') }}"
                    required maxlength="80" placeholder="e.g. Amna Malik">
           </label>
 
           <label class="form-field">
-            <span>Username</span>
+            <span class="field-label">Username <span class="required">*</span></span>
             <input name="username" value="{{ values.get('username', '') }}"
                    required maxlength="32" autocomplete="username"
                    placeholder="e.g. amna"
@@ -89,28 +154,42 @@
           </label>
 
           <label class="form-field">
-            <span>Password</span>
-            <input name="password" type="password" autocomplete="new-password"
-                   required minlength="8" placeholder="At least 8 characters">
+            <span class="field-label">Password <span class="required">*</span></span>
+            <div class="input-wrap has-toggle">
+              <input name="password" type="password" autocomplete="new-password"
+                     required minlength="8" placeholder="At least 8 characters"
+                     data-strength-input>
+              <button class="password-toggle" type="button" data-toggle-password
+                      aria-label="Show password">
+                <span data-eye="open">{{ icon('eye', 16) }}</span>
+                <span data-eye="closed" hidden>{{ icon('eye-off', 16) }}</span>
+              </button>
+            </div>
+            <div class="strength">
+              <div class="strength-track"><span class="strength-bar" data-strength-bar></span></div>
+              <span class="strength-label" data-strength-label>Use 8+ characters</span>
+            </div>
           </label>
 
           <label class="form-field">
-            <span>Confirm password</span>
+            <span class="field-label">Confirm password <span class="required">*</span></span>
             <input name="confirm_password" type="password" autocomplete="new-password"
                    required minlength="8" placeholder="Repeat the password">
+            <small class="help">Both passwords must match exactly.</small>
           </label>
         </div>
 
         <button class="btn btn-primary btn-block" type="submit">
-          Create organization &amp; manager
+          {{ icon('check', 15) }} Create organization &amp; manager
         </button>
       </form>
 
-      <p class="login-switch">
-        Already registered?
-        <a href="/login">Sign in</a>
+      <p class="auth-switch">
+        Already registered? <a href="/login">Sign in</a>
       </p>
     </section>
   </main>
+
+  <script src="{{ url_for('static', path='app.js') }}" defer></script>
 </body>
 </html>

@@ -1,67 +1,105 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
+
+{% set section_icons = {
+  'inventory': 'package',
+  'regions': 'map',
+  'allocations': 'swap',
+  'users': 'users',
+  'organizations': 'building'
+} %}
 
 {% block content %}
+  <div>
+    <a class="back-link" href="/{{ entity.section }}">
+      {{ icon('arrow-left', 14) }} Back to {{ entity.title }}
+    </a>
+  </div>
+
   <form class="form-card" method="post"
         action="{{ ('/' ~ entity.section ~ '/' ~ record_id ~ '/edit') if mode == 'edit' else ('/' ~ entity.section ~ '/new') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-    {% if error %}
-      <div class="flash flash-error" role="alert">{{ error }}</div>
-    {% endif %}
-
-    <div class="form-grid">
-      {% for field in entity.fields %}
-        <label class="form-field {{ 'span-2' if field.kind == 'text' and field.key == 'name' else '' }}"
-               for="field-{{ field.key }}">
-          <span class="field-label">
-            {{ field.label }}
-            {% if field.required %}<span class="required" title="Required">*</span>{% endif %}
-          </span>
-
-          {% if field.kind == 'select' %}
-            <select id="field-{{ field.key }}" name="{{ field.key }}"
-                    {{ 'required' if field.required else '' }}>
-              <option value="">— select —</option>
-              {% for option in field_options.get(field.key, []) %}
-                <option value="{{ option }}"
-                  {{ 'selected' if values.get(field.key, '')|string == option|string else '' }}>
-                  {{ option }}
-                </option>
-              {% endfor %}
-            </select>
-            {% if field.options_from and not field_options.get(field.key) %}
-              <small class="help">Nothing to choose yet — create one first.</small>
-            {% endif %}
-          {% elif field.kind == 'password' %}
-            <input id="field-{{ field.key }}" name="{{ field.key }}" type="password"
-                   autocomplete="new-password"
-                   {{ 'required' if field.required else '' }}>
-          {% elif field.kind == 'number' %}
-            <input id="field-{{ field.key }}" name="{{ field.key }}" type="number"
-                   min="0" step="1" inputmode="numeric"
-                   value="{{ values.get(field.key, '') }}"
-                   {{ 'required' if field.required else '' }}>
-          {% elif field.kind == 'date' %}
-            <input id="field-{{ field.key }}" name="{{ field.key }}" type="date"
-                   value="{{ values.get(field.key, '') }}"
-                   {{ 'required' if field.required else '' }}>
-          {% else %}
-            <input id="field-{{ field.key }}" name="{{ field.key }}" type="text"
-                   value="{{ values.get(field.key, '') }}"
-                   placeholder="{{ field.placeholder }}"
-                   {{ 'required' if field.required else '' }}>
-          {% endif %}
-
-          {% if field.help_text %}<small class="help">{{ field.help_text }}</small>{% endif %}
-        </label>
-      {% endfor %}
+    <div class="form-card-head">
+      <span class="form-icon">{{ icon(section_icons.get(entity.section, 'layers'), 20) }}</span>
+      <div>
+        <h2>{% if mode == 'edit' %}Edit {{ entity.entity|capitalize }}{% else %}New {{ entity.entity|capitalize }}{% endif %}</h2>
+        <p>{{ entity.subtitle }}</p>
+      </div>
     </div>
 
-    <div class="form-actions">
-      <a class="btn btn-ghost" href="/{{ entity.section }}">Cancel</a>
-      <button class="btn btn-primary" type="submit">
-        {{ 'Save changes' if mode == 'edit' else 'Create ' ~ entity.entity }}
-      </button>
+    <div class="form-card-body">
+      {% if error %}
+        <div class="flash flash-error" role="alert">
+          {{ icon('alert', 15) }}
+          <span class="flash-text">{{ error }}</span>
+        </div>
+      {% endif %}
+
+      <div class="form-grid">
+        {% for field in entity.fields %}
+          <label class="form-field {{ 'span-2' if field.kind == 'text' and field.key == 'name' else '' }}"
+                 for="field-{{ field.key }}">
+            <span class="field-label">
+              {{ field.label }}
+              {% if field.required %}<span class="required" title="Required">*</span>{% endif %}
+              {% if not field.required %}<span class="muted" style="font-weight:500;font-size:11px">Optional</span>{% endif %}
+            </span>
+
+            {% if field.kind == 'select' %}
+              <select id="field-{{ field.key }}" name="{{ field.key }}"
+                      {{ 'required' if field.required else '' }}>
+                <option value="">— select {{ field.label|lower }} —</option>
+                {% for option in field_options.get(field.key, []) %}
+                  <option value="{{ option }}"
+                    {{ 'selected' if values.get(field.key, '')|string == option|string else '' }}>
+                    {{ option }}
+                  </option>
+                {% endfor %}
+              </select>
+              {% if field.options_from and not field_options.get(field.key) %}
+                <small class="help">Nothing to choose yet — create one first.</small>
+              {% endif %}
+            {% elif field.kind == 'password' %}
+              <div class="input-wrap has-toggle">
+                <input id="field-{{ field.key }}" name="{{ field.key }}" type="password"
+                       autocomplete="new-password"
+                       placeholder="{{ 'At least 8 characters' if mode == 'create' else 'Leave blank to keep current' }}"
+                       {{ 'required' if field.required else '' }}>
+                <button class="password-toggle" type="button" data-toggle-password
+                        aria-label="Show password">
+                  <span data-eye="open">{{ icon('eye', 16) }}</span>
+                  <span data-eye="closed" hidden>{{ icon('eye-off', 16) }}</span>
+                </button>
+              </div>
+            {% elif field.kind == 'number' %}
+              <input id="field-{{ field.key }}" name="{{ field.key }}" type="number"
+                     min="0" step="1" inputmode="numeric"
+                     value="{{ values.get(field.key, '') }}"
+                     {{ 'required' if field.required else '' }}>
+            {% elif field.kind == 'date' %}
+              <input id="field-{{ field.key }}" name="{{ field.key }}" type="date"
+                     value="{{ values.get(field.key, '') }}"
+                     {{ 'required' if field.required else '' }}>
+            {% else %}
+              <input id="field-{{ field.key }}" name="{{ field.key }}" type="text"
+                     value="{{ values.get(field.key, '') }}"
+                     placeholder="{{ field.placeholder }}"
+                     {{ 'required' if field.required else '' }}>
+            {% endif %}
+
+            {% if field.help_text %}<small class="help">{{ field.help_text }}</small>{% endif %}
+          </label>
+        {% endfor %}
+      </div>
+
+      <div class="form-actions">
+        <a class="btn btn-ghost" href="/{{ entity.section }}">Cancel</a>
+        <button class="btn btn-primary" type="submit">
+          {{ icon('check', 15) }}
+          {{ 'Save changes' if mode == 'edit' else 'Create ' ~ entity.entity }}
+        </button>
+      </div>
     </div>
   </form>
 {% endblock %}

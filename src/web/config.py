@@ -41,7 +41,7 @@ class Settings:
     port: int = 8000
     network_refresh_seconds: int = 3
     app_name: str = "DRAIE"
-    version: str = "2.0.0"
+    version: str = "2.1.0"
 
     @property
     def is_development_secret(self) -> bool:

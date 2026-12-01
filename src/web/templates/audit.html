@@ -1,17 +1,63 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
+
+{% set action_values = entries | selectattr('action') | map(attribute='action') | unique | list %}
+{% set logins = entries | selectattr('action', 'equalto', 'login') | list | length %}
+{% set changes = entries | selectattr('action', 'in', ['create', 'update', 'delete']) | list | length %}
 
 {% block content %}
+  <section class="cards cards-4" aria-label="Audit summary">
+    <article class="stat-card stat-blue" style="--delay: 0ms">
+      <span class="stat-icon">{{ icon('clipboard', 20) }}</span>
+      <div>
+        <span class="stat-value" data-count="{{ entries|length }}">{{ entries|length }}</span>
+        <span class="stat-label">Total events</span>
+      </div>
+    </article>
+    <article class="stat-card stat-green" style="--delay: 45ms">
+      <span class="stat-icon">{{ icon('key', 20) }}</span>
+      <div>
+        <span class="stat-value" data-count="{{ logins }}">{{ logins }}</span>
+        <span class="stat-label">Sign-ins</span>
+      </div>
+    </article>
+    <article class="stat-card stat-purple" style="--delay: 90ms">
+      <span class="stat-icon">{{ icon('edit', 20) }}</span>
+      <div>
+        <span class="stat-value" data-count="{{ changes }}">{{ changes }}</span>
+        <span class="stat-label">Record changes</span>
+      </div>
+    </article>
+    <article class="stat-card stat-teal" style="--delay: 135ms">
+      <span class="stat-icon">{{ icon('shield', 20) }}</span>
+      <div>
+        <span class="stat-value">Admin</span>
+        <span class="stat-label">Visibility scope</span>
+      </div>
+    </article>
+  </section>
+
   <section class="panel">
     <div class="panel-heading">
       <div>
-        <h2>Recent activity</h2>
+        <h2>{{ icon('clipboard', 17) }} Recent activity</h2>
         <p class="muted">Newest first. Credentials are never written to this log.</p>
       </div>
+      {% if action_values %}
+        <div class="chip-row" data-table-filter aria-label="Filter by action">
+          <button class="chip is-active" type="button" data-filter="all">
+            All <span class="chip-count">{{ entries|length }}</span>
+          </button>
+          {% for action in action_values %}
+            <button class="chip" type="button" data-filter="{{ action }}">{{ action }}</button>
+          {% endfor %}
+        </div>
+      {% endif %}
     </div>
 
     {% if entries %}
       <div class="table-wrap">
-        <table class="data-table">
+        <table class="data-table stackable">
           <thead>
             <tr>
               <th>Timestamp (UTC)</th>
@@ -24,13 +70,15 @@
           </thead>
           <tbody>
             {% for row in entries %}
-              <tr>
-                <td class="mono">{{ row.timestamp }}</td>
-                <td>{{ row.username }}</td>
-                <td><span class="badge badge-{{ row.action|tone }}">{{ row.action }}</span></td>
-                <td>{{ row.entity }}</td>
-                <td>{{ row.entity_id or '—' }}</td>
-                <td>{{ row.details or '—' }}</td>
+              <tr data-status="{{ row.action }}">
+                <td class="mono muted" data-label="Timestamp">{{ row.timestamp }}</td>
+                <td data-label="User"><strong>{{ row.username }}</strong></td>
+                <td data-label="Action">
+                  <span class="badge badge-{{ row.action|tone }}">{{ row.action }}</span>
+                </td>
+                <td data-label="Entity">{{ row.entity }}</td>
+                <td data-label="Record"><span class="mono muted">{{ row.entity_id or '—' }}</span></td>
+                <td data-label="Details">{{ row.details or '—' }}</td>
               </tr>
             {% endfor %}
           </tbody>
@@ -38,6 +86,7 @@
       </div>
     {% else %}
       <div class="empty-state">
+        <span class="empty-icon">{{ icon('clipboard', 26) }}</span>
         <strong>No activity logged yet.</strong>
         <span>Sign-ins and record changes will appear here.</span>
       </div>
